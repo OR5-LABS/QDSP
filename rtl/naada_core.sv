@@ -58,7 +58,12 @@
 
 module naada_core
   import gandiva_pkg::*;
-(
+#(
+  // Reset vector. The product SoC (rtl/naada_soc.sv) boots from IMEM 0 and
+  // leaves this at 0; the ISA-test SoC (isa/naada_isa_soc.sv) sets it to the
+  // 0x8000_0000 base the official riscv-tests link at.
+  parameter logic [XLEN-1:0] RESET_PC = 32'h0000_0000
+)(
   input  logic              clk,
   input  logic              rst,
   // instruction memory (async read)
@@ -652,8 +657,18 @@ module naada_core
   // Effective advance: suppressed while halted or on the entry cycle so the
   // halting instruction does not retire.
   wire advance = advance_raw && !dbg_mode && !dbg_enter;
+  // The memory strobes need the same suppression as the rd write: the halting
+  // instruction does not retire, so its access must not be issued either, and
+  // once parked the abstract command hijacks regfile read port 1 — every
+  // address derived from rs1 would be bogus. `pipe_frozen` additionally holds
+  // the misaligned/AMO beat sequencer still, so the halted instruction resumes
+  // on the beat it was on instead of restarting mid-access.
+  wire mem_en      = !dbg_mode && !dbg_enter;
+  wire pipe_frozen = dbg_mode;
 `else
-  wire advance = advance_raw;
+  wire advance     = advance_raw;
+  wire mem_en      = 1'b1;
+  wire pipe_frozen = 1'b0;
 `endif
 
   // ---- rd write drive to regfile -------------------------------------------
@@ -666,16 +681,16 @@ module naada_core
   // word on the frozen 1st beat and the high word on the advancing 2nd beat.
   // AMO: LR/AMO<op>-b1 read; SC(ok)/AMO<op>-b2 write. All suppressed during a
   // straddle beat (the decoded instr is not yet valid).
-  assign dmem_we = !need_straddle &&
+  assign dmem_we = mem_en && !need_straddle &&
                    ((is_store && (advance || mem_beat_stall)) || amo_do_store);
-  assign dmem_re = !need_straddle && (is_load || amo_do_load);
+  assign dmem_re = mem_en && !need_straddle && (is_load || amo_do_load);
 
   // ==========================================================================
   // Sequential state
   // ==========================================================================
   always_ff @(posedge clk) begin
     if (rst) begin
-      pc          <= 32'd0;
+      pc          <= RESET_PC;
       dsp_acc     <= 32'sd0;
       dsp_sat     <= 1'b0;
       md_inflight <= 1'b0;
@@ -743,8 +758,10 @@ module naada_core
       // ---- misaligned 2-beat sequencing ------------------------------------
       // On the frozen 1st beat, capture the low word (for loads) and arm the
       // 2nd beat for next cycle.
-      if (mem_beat_stall) ld_w0 <= dmem_rdata;
-      beat2 <= mem_beat_stall;
+      if (!pipe_frozen) begin
+        if (mem_beat_stall) ld_w0 <= dmem_rdata;
+        beat2 <= mem_beat_stall;
+      end
 
       // ---- muldiv handshake --------------------------------------------------
       if (md_needed) begin
