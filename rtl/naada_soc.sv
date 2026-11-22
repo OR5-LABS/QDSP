@@ -2,7 +2,7 @@
 // naada_soc.sv — "Naada" (primordial sound / vibration): a DSP-class core for
 // telecom 5G baseband and radar signal processing.
 //
-// Naada is the AstraV family's DSP class. Unlike the other family tops, it does
+// Naada is the OR5 family's DSP class. Unlike the other family tops, it does
 // NOT reuse gandiva_core — it instantiates its OWN distinct pipeline,
 // naada_core, which decodes and EXECUTES real in-pipeline DSP instructions in
 // the custom-0 (0x0B) opcode space:

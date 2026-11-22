@@ -99,7 +99,7 @@ naada/
 ├── rtl/                        # Synthesizable SystemVerilog RTL (untouched)
 │   ├── naada_core.sv           # DSP-class core with custom-0 opcode execution
 │   └── naada_soc.sv            # Unified SoC wrapper with IMEM/DRAM/tohost
-├── shared/gandiva/rtl/         # Shared Gandiva sub-modules (untouched)
+├── shared/three_sipp_esr/rtl/         # Shared Three-SIPP-ESR sub-modules (untouched)
 ├── tb/                         # Testbenches (Verilator-compatible)
 ├── coremark/                   # Bare-metal CoreMark 1.0 suite
 ├── dhrystone/                  # Bare-metal Dhrystone 2.1 suite

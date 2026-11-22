@@ -1,7 +1,7 @@
 // ============================================================================
 // naada_core.sv — "Naada" DSP-class RV32IM core (DISTINCT implementation).
 //
-// This is an ORIGINAL, from-scratch core for the AstraV family. It does NOT
+// This is an ORIGINAL, from-scratch core for the OR5 family. It does NOT
 // instantiate gandiva_core; it has its own fetch/decode/execute/writeback
 // datapath. Only the STATELESS shared math leaf cells are reused:
 //   gandiva_alu, gandiva_muldiv, gandiva_regfile, gandiva_immgen.
