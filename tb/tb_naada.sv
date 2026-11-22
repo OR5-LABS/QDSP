@@ -1,5 +1,5 @@
 // tb_naada.sv — smoke testbench for the Naada DSP MAC SoC.
-//   vvp sim/tb_naada +IMEM=programs/build/naada_smoke.hex
+//   sim/tb_naada +IMEM=programs/build/naada_smoke.hex
 // tohost == 1 -> PASS, else FAIL.
 `timescale 1ns/1ps
 module tb_naada;
@@ -15,23 +15,36 @@ module tb_naada;
   );
 
   string imem_file; integer i;
+  integer cycle = 0, maxcyc = 50000000;
   initial begin
     if (!$value$plusargs("IMEM=%s", imem_file)) begin $display("FATAL: no +IMEM"); $finish; end
+    if ($value$plusargs("MAXCYC=%d", maxcyc)) ;
     for (i = 0; i < 8192; i = i + 1) begin dut.imem[i] = 32'h0000_0013; dut.dram[i] = 32'h0; end
     $display("[TB] Loading IMEM from: %s", imem_file);
     $readmemh(imem_file, dut.imem);
     rst = 1'b1; repeat (4) @(posedge clk); rst = 1'b0;
-    $display("[TB] Reset released");
+    $display("[TB] Reset released (maxcyc=%0d)", maxcyc);
   end
 
-  integer cycle = 0;
+  always @(posedge clk) if (!rst) begin
+    dut.dram[8191] <= cycle;
+    if (dut.dmem_we && dut.dmem_addr == 32'h1000_0000) begin
+      $write("%c", dut.dmem_wdata[7:0]);
+      $fflush();
+    end
+  end
+
   always @(posedge clk) begin
     if (!rst) cycle <= cycle + 1;
     if (tohost_we) begin
       $display("[TB] tohost = 0x%08x at cycle %0d", tohost, cycle);
-      if (tohost == 32'd1) $display("[TB] PASS"); else $display("[TB] FAIL (code %0d)", tohost);
+      if (tohost == 32'd1) $display("[TB] PASS");
+      else $display("[TB] FAIL (code %0d)", tohost);
       $finish;
     end
-    if (cycle > 20000) begin $display("[TB] TIMEOUT"); $finish; end
+    if (cycle > maxcyc) begin
+      $display("[TB] TIMEOUT at cycle %0d (maxcyc=%0d) pc=0x%08x instr=0x%08x", cycle, maxcyc, rpc, rins);
+      $finish;
+    end
   end
 endmodule

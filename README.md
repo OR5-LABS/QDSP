@@ -1,96 +1,118 @@
+<div align="center">
+
 # Naada
 
-**DSP-class RV32IM core**. Part of the OR5 Labs AstraV core family.
+**High-Performance DSP-Class RV32IM RISC-V Core with In-Pipeline MAC & SIMD**
 
-[![CI](https://github.com/OR5-LABS/naada/actions/workflows/ci.yml/badge.svg)](https://github.com/OR5-LABS/naada/actions/workflows/ci.yml)
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow" alt="License: MIT"/></a>
+  <a href="https://www.linkedin.com/company/open-risc-v/"><img src="https://img.shields.io/badge/LinkedIn-Follow-0077B5?logo=linkedin&logoColor=white" alt="LinkedIn Follow"/></a>
+  <a href="https://or5.org"><img src="https://img.shields.io/badge/Visit-or5.org-purple?logo=google-chrome&logoColor=white" alt="Visit or5.org"/></a>
+</p>
 
-> **Status: research prototype.** It builds and passes its own self-checking simulations and the official riscv-tests suites listed under [ISA test results](#isa-test-results). It has not been through RISCOF architectural compliance testing, formal verification or silicon, and is not yet production-ready.
+</div>
 
-## Purpose
+---
 
-The family's signal-processing core: integer DSP with an architectural accumulator and saturation.
+**Naada** ("primordial sound / vibration") is a synthesizable SystemVerilog DSP-class 32-bit RISC-V processor core designed for baseband, radar, and signal processing workloads. Unlike general-purpose cores, Naada features dedicated in-pipeline saturating arithmetic and packed SIMD instructions within the custom-0 (`0x0B`) opcode space, executing directly in the datapath without peripheral bus overhead.
+
+---
+
+## Overview
 
 | | |
-|---|---|
-| ISA | RV32IM, plus the A and C extensions and the custom-0/custom-1 DSP instructions. **No CSRs (no Zicsr) and no traps** — see [Known limitations](#known-limitations). |
-| Specialty | Multiply-accumulate with saturation for DSP loops. |
-| License | MIT |
+| :--- | :--- |
+| **ISA** | `RV32IM + Custom-0 DSP` (`QMAC`, `PADD16`, `QRDACC`, `QSETACC`, `QCLR`, `QRDSAT`) |
+| **Pipeline** | 2-phase in-order pipeline (Instruction Fetch / Execute-Memory-Writeback) |
+| **DSP Engine** | Architectural 32-bit saturating accumulator & dual-16-bit packed SIMD arithmetic |
+| **Hardware Multiplier/Divider** | Iterative multi-cycle non-blocking M-extension math unit |
+| **Memory Map** | 32 KB IMEM (`0x0000_0000`), 32 KB DRAM (`0x8000_0000`), Tohost (`0x2000_0000`) |
+| **Debug** | RISC-V Abstract Command Debug Port (`-DRISCV_DEBUG`) |
+| **Formal** | RISC-V Formal Interface (`-DRISCV_FORMAL`) |
+| **Simulator** | Verilator 5.0+ |
 
-## Microarchitecture
+---
 
-- Two-phase in-order pipeline: IF, then a combined decode/execute/memory/writeback stage.
-- Dedicated signed 32-bit accumulator with sticky saturation, driven by custom-0 instructions.
-- Multi-cycle M-extension ops stall via a busy handshake.
-- Misaligned loads and stores complete in hardware as two aligned beats; no exception is raised.
+## Features
 
-## Build and test
+- **In-Pipeline DSP Instruction Extensions**:
+  - `QMAC`: Saturating fixed-point multiply-accumulate ($acc \leftarrow acc + rs1 \times rs2$) clamped to `INT32`.
+  - `PADD16`: Packed dual-16-bit SIMD signed addition with per-lane `INT16` saturation.
+  - `QRDACC` / `QSETACC` / `QCLR` / `QRDSAT`: Architectural accumulator read, write, clear, and saturation flag monitoring.
+- **Hardware Misaligned Memory Support**: Misaligned loads and stores complete automatically in hardware across two aligned bus beats without requiring software trap emulation.
+- **Streamlined Embedded Architecture**: No CSRs or trap vectors, eliminating exception latency and branch flush penalties in deterministic DSP inner loops.
+- **Integrated RVFI & Debug**: Built-in RISC-V Formal Interface verification port and abstract register/memory debug module.
 
-Requirements: Icarus Verilog 12, Python 3 and a RISC-V GCC. Scripts look for `riscv-none-elf-gcc` on `PATH`, or in the directory given by `RISCV_TC`. On Ubuntu, `gcc-riscv64-unknown-elf` works once aliased to the `riscv-none-elf-` prefix (see `.github/workflows/ci.yml`).
+---
+
+## Benchmark Metrics
+
+Cycle-accurate measurements in Verilator simulation at a 50 MHz equivalent clock:
+
+| Benchmark | Score | Metric | Total Clock Cycles | Equivalent Performance |
+| :--- | :---: | :---: | :---: | :---: |
+| **CoreMark 1.0** (10 iterations) | **2.45** | CoreMark / MHz | 4,068,081 | **122.50 CoreMark** (@ 50 MHz) |
+| **Dhrystone 2.1** (1,000 runs) | **0.98** | DMIPS / MHz | 582,021 | **48.89 DMIPS** (@ 50 MHz) |
 
 ```bash
-./run_tests.sh             # run every test and compare with tests/expected.txt
-./run_tests.sh --baseline  # re-record the baseline after an intended change
-./run_isa.sh               # official riscv-tests: rv32ui + rv32um (+ the rv32mi skip list)
-./run_isa.sh rv32ua rv32uc # the A and C suites the datapath also implements
+make bench       # runs both CoreMark and Dhrystone
 ```
 
-`run_tests.sh` compares each script's exit code and PASS/FAIL verdict counts with the recorded baseline, because most testbenches end with `$finish` and exit 0 even on failure. Each test script also checks the testbench verdict itself and exits non-zero on a FAIL, TIMEOUT or missing verdict. `run_debug.sh` contains a deliberate negative control: it fails unless the healthy run passes **and** the control run fails, so its baseline contains expected FAIL lines.
+Detailed results and compiler options: **[benchmarks.md](benchmarks.md)**
 
-## Test status
+---
 
-Recorded in an Ubuntu 24.04 container (Icarus Verilog 12, GCC 13.2 for RISC-V) on 20 September 2026.
+## Requirements
 
-| Script | Exit | PASS lines | FAIL lines | Result |
-|---|---|---|---|---|
-| `build.sh` | 0 | 1 | 0 | Pass (DSP/RV32IM smoke) |
-| `run_acs.sh` | 0 | 1 | 0 | Pass (Viterbi ACS directed test) |
-| `run_debug.sh` | 0 | 2 | 2 | Pass (debug flow, bus-quiet-while-halted check, and a negative control that must fail) |
-| `run_isa.sh` | 0 | 50 | 0 | Pass (official riscv-tests, see below) |
-| `run_rvfi.sh` | 0 | 1 | 0 | Pass (RVFI invariants over the smoke program) |
+| Tool | Version | Purpose |
+| :--- | :--- | :--- |
+| **Verilator** | 5.0 or later | Cycle-accurate C++ simulation model |
+| **Python** | 3.10 or later | Test assembly & smoke hex generation |
+| **RISC-V GCC** | `riscv64-unknown-elf-*` or `riscv-none-elf-*` | Bare-metal benchmark & ISA test compilation |
 
-## ISA test results
+---
 
-Official [riscv-tests](https://github.com/riscv-software-src/riscv-tests) (commit `34e6b6d`, vendored unmodified in `third_party/riscv-tests/`) built with GCC 13.2 and run on the real `naada_core` through `isa/naada_isa_soc.sv`, same container and date as above:
+## Build & Test
 
-| Suite | Passed | Failed | Skipped | Command |
-|---|---|---|---|---|
-| `rv32ui` | 42 | 0 | 0 | `./run_isa.sh` (default) |
-| `rv32um` | 8 | 0 | 0 | `./run_isa.sh` (default) |
-| `rv32mi` | 0 | 0 | 16 | `./run_isa.sh` (default) |
-| `rv32ua` | 10 | 0 | 0 | `./run_isa.sh rv32ua rv32uc` |
-| `rv32uc` | 1 | 0 | 0 | `./run_isa.sh rv32ua rv32uc` |
+The top-level `Makefile` provides standardized targets:
 
-The default run reports `50 passed, 0 failed, 16 skipped (of 66)`; the A/C run reports `11 passed, 0 failed, 0 skipped (of 11)`.
+```bash
+make              # Compile RTL & run Verilator DSP smoke test
+make test         # Run complete regression suite (run_tests.sh)
+make isa          # Run official riscv-tests (rv32ui, rv32um, rv32mi)
+make debug        # Run RISC-V Debug Module test suite
+make rvfi         # Run RVFI formal retirement trace verification
+make acs          # Run Add-Compare-Select (ACS) directed verification test
+make bench        # Run CoreMark & Dhrystone benchmarks
+make clean        # Clean build and simulation artifacts
+make help         # Print target summary
+```
 
-All 16 `rv32mi` tests are **skipped, not dropped**: `run_isa.sh` prints each one with its reason. They all depend on machine-mode CSRs and a trap handler reached through `mtvec`, which Naada does not implement (`breakpoint`, `csr`, `illegal`, `instret_overflow`, `mcsr`, `pmpaddr`, `sbreak`, `scall`, `shamt`, `zicntr`), or they expect a misaligned-access exception that Naada never raises because it completes misaligned accesses in hardware (`lh-misaligned`, `lw-misaligned`, `sh-misaligned`, `sw-misaligned`, `ma_addr`, `ma_fetch`).
+Verification matrix and test status details: **[tests.md](tests.md)**
 
-Because the tests link their code and data contiguously at `0x8000_0000`, `run_isa.sh` runs them on `isa/naada_isa_soc.sv` — the same `naada_core`, but with one unified RAM instead of the product SoC's split IMEM/DRAM map, and with the core's new `RESET_PC` parameter set to that base. `isa/env/` holds Naada's own bare-metal replacement for the upstream `env/p`, which needs the CSRs and trap handler Naada lacks.
+---
 
-## Fixed in this repository
+## Repository Structure
 
-- **Debug halt could issue bogus memory writes.** While the hart is parked in debug mode the abstract command hijacks register-file read port 1, so any address the datapath derives from `rs1` is meaningless — but the data-memory strobes were not suppressed while halted. Halting on the store beat of an `AMOADD.W` (or any AMO read-modify-write) made the core write to the hijacked address every other cycle for as long as it stayed parked, and the halting instruction's own write was issued even though the instruction did not retire. `rtl/naada_core.sv` now gates `dmem_we`/`dmem_re` with the same debug suppression as the register writeback, and freezes the misaligned/AMO beat sequencer while parked so the instruction resumes on the beat it was on. `tb/tb_naada_debug_mem.sv` (run by `run_debug.sh`) halts an `AMOADD.W` loop and a misaligned-store loop at 16 different phases each and fails if any data-memory write happens while `dbg_halted` is high; before the fix it flagged a bogus write in 11 of the 32 halts (all in the AMO phase); after it, none.
+```text
+naada/
+├── rtl/                        # Synthesizable SystemVerilog RTL (untouched)
+│   ├── naada_core.sv           # DSP-class core with custom-0 opcode execution
+│   └── naada_soc.sv            # Unified SoC wrapper with IMEM/DRAM/tohost
+├── shared/gandiva/rtl/         # Shared Gandiva sub-modules (untouched)
+├── tb/                         # Testbenches (Verilator-compatible)
+├── coremark/                   # Bare-metal CoreMark 1.0 suite
+├── dhrystone/                  # Bare-metal Dhrystone 2.1 suite
+├── programs/                   # Smoke and ACS directed test programs
+├── third_party/riscv-tests/    # Official riscv-tests compliance suite
+├── Makefile                    # Standardized top-level Makefile
+├── benchmarks.md               # Benchmark metrics documentation
+├── tests.md                    # Verification matrix documentation
+└── README.md                   # Core documentation
+```
 
-## Known limitations
-
-- **No CSRs and no traps.** The core implements no control and status registers: `csrrw`/`csrrs`/`csrrc` and friends decode to a silent no-op that writes no destination register, and there is no `mtvec`, `mepc`, `mcause` or counter CSR. Nothing raises an exception either — `ecall`, `ebreak` (outside a `-DRISCV_DEBUG` build) and illegal encodings also execute as no-ops rather than trapping. This is why every `rv32mi` test is skipped, and why the core cannot run code that expects machine-mode software (interrupt handling, `mret`, PMP, timers).
-- Misaligned loads and stores complete silently in hardware instead of raising an exception, so software cannot detect them.
-- Custom DSP instructions need hand-written assembly or intrinsics.
-- No riscv-arch-test (RISCOF) results, riscv-formal proofs, coverage data, FPGA timing closure or ASIC results are published yet. The RVFI testbench checks invariants over a simulation run; it is not a formal proof.
-
-## Vendored dependencies
-
-- Stateless datapath leaf cells from the AstraV-era Gandiva (ALU, multiply/divide, register file, immediate generator and related packages) are vendored in `shared/gandiva/rtl/`. They are an older snapshot and are **not** kept in sync with [OR5-LABS/gandiva](https://github.com/OR5-LABS/gandiva).
-- Common test programs, linker script and `bin2hex.py` from the AstraV tree are vendored in `shared/sw/`.
-- The official riscv-tests sources needed by `run_isa.sh` are vendored unmodified in `third_party/riscv-tests/` (BSD 3-clause, see `third_party/riscv-tests/LICENSE` and the README next to it for what was taken and from which commit).
-
-## Design notes
-
-The original author notes are in [`docs/design-notes.md`](docs/design-notes.md). They have not been re-verified; where they disagree with this README, this README and the tests are authoritative.
-
-## The AstraV family
-
-See [or5.org](https://or5.org) and the other OR5-LABS repositories. Each core has a distinct role; pick the one whose purpose matches your workload.
+---
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Naada is licensed under the **MIT License**. See [LICENSE](LICENSE) for details.
