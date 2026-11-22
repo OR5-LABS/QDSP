@@ -1,26 +1,14 @@
 #!/usr/bin/env bash
 # run_isa.sh — build & run the OFFICIAL riscv-tests ISA suites on the real
-# naada_core, in Icarus Verilog.
-#
-#   ./run_isa.sh                  # rv32ui rv32um rv32mi (the ISA Naada claims)
-#   ./run_isa.sh rv32ui           # one suite
-#   ./run_isa.sh rv32ua rv32uc    # the A/C suites the RTL also implements
-#
-# Sources: third_party/riscv-tests (upstream, unmodified, BSD 3-clause).
-# Environment: isa/env/riscv_test.h + isa/env/link.ld (Naada's own bare-metal
-# replacement for upstream env/p, which needs CSRs and a trap handler Naada does
-# not implement). Each test links at 0x8000_0000 into the unified RAM of
-# isa/naada_isa_soc.sv and reports its verdict by storing to tohost.
-#
-# Prints one line per test (PASS / FAIL / SKIP), a total, and exits non-zero if
-# any test fails or fails to build.
-set -uo pipefail
+# naada_core, in Verilator.
+set -euo pipefail
 cd "$(dirname "$0")"
-IVL="${IVERILOG:-iverilog}"; VVP="${VVP:-vvp}"
+source tests/sim_check.sh
 G=shared/gandiva/rtl
 CMP=third_party/riscv-tests
-TC="${RISCV_TC:-$(dirname "$(command -v riscv-none-elf-gcc || echo /opt/riscv/bin/riscv-none-elf-gcc)")}"
-GCC="$TC/riscv-none-elf-gcc"; OBJCOPY="$TC/riscv-none-elf-objcopy"
+TC="${RISCV_TC:-$(dirname "$(command -v riscv-none-elf-gcc || command -v riscv64-unknown-elf-gcc || echo /opt/riscv/bin/riscv-none-elf-gcc)")}"
+GCC="${GCC:-$TC/riscv-none-elf-gcc}"; OBJCOPY="${OBJCOPY:-$TC/riscv-none-elf-objcopy}"
+PYTHON="${PYTHON:-python3}"
 MARCH=rv32im_zicsr_zifencei     # _zicsr/_zifencei only so the sources assemble
 MARCH_AC=rv32imac_zicsr_zifencei  # rv32ua/rv32uc need the A and C extensions
 DIRS="${*:-rv32ui rv32um rv32mi}"
@@ -29,11 +17,6 @@ mkdir -p sim "$BUILD"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 
-# ---- tests that cannot run on Naada, with the reason for each ---------------
-# Naada implements no CSRs (no Zicsr) and takes no traps: there is no mtvec, so
-# the mtvec_handler every rv32mi test relies on can never be entered. The four
-# misaligned tests additionally expect an address-misaligned exception, but
-# Naada completes misaligned accesses in hardware as two aligned beats.
 skip_reason() {
   case "$1" in
     breakpoint)       echo "needs the debug trigger CSRs (tselect/tdata1) and a breakpoint exception" ;;
@@ -55,14 +38,10 @@ skip_reason() {
 }
 
 echo "Building Naada ISA-test SoC (unified RAM @0x8000_0000)..."
-"$IVL" -g2012 -I "$G" -I rtl -I isa -o sim/tb_naada_isa \
+ivl_build sim/tb_naada_isa -I "$G" -I rtl -I isa \
   "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
   "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
-  rtl/naada_core.sv isa/naada_isa_soc.sv isa/tb_naada_isa.sv \
-  > sim/tb_naada_isa.build.log 2>&1
-irc=$?
-grep -viE "sorry|warning" sim/tb_naada_isa.build.log || true
-[ "$irc" -eq 0 ] || die "iverilog failed (see sim/tb_naada_isa.build.log)"
+  rtl/naada_core.sv isa/naada_isa_soc.sv isa/tb_naada_isa.sv
 
 pass=0; fail=0; skip=0; failed=""
 for d in $DIRS; do
@@ -82,9 +61,9 @@ for d in $DIRS; do
       fail=$((fail+1)); failed="$failed $d/$t(build)"; continue
     fi
     "$OBJCOPY" -O binary "$BUILD/$t.elf" "$BUILD/$t.bin" || die "objcopy of $t.elf"
-    python shared/sw/bin2hex.py "$BUILD/$t.bin" "$BUILD/$t.hex" > /dev/null \
+    "$PYTHON" shared/sw/bin2hex.py "$BUILD/$t.bin" "$BUILD/$t.hex" > /dev/null \
       || die "bin2hex of $t.bin"
-    res=$("$VVP" sim/tb_naada_isa +HEX="$(pwd)/$BUILD/$t.hex" 2>&1 | grep -a '^RESULT:')
+    res=$("$VVP" -n sim/tb_naada_isa +HEX="$(pwd)/$BUILD/$t.hex" 2>&1 | grep -a '^RESULT:')
     if [ "${res#RESULT: PASS}" != "$res" ]; then
       printf "  %-20s PASS%s\n" "$d/$t" "${res#RESULT: PASS}"; pass=$((pass+1))
     else

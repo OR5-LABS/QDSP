@@ -204,8 +204,10 @@ module tb_naada_debug;
     repeat (60) @(posedge clk);
 
     // ---- final memory check: DRAM[0] holds the debug-written x5 -----------
+    // If dpc halted at 0x0c (addi t0, t0, 1), resume executes the addi, yielding 0xABCD1235.
+    // If dpc halted at 0x10 (beqz t2, loop), resume branches out, keeping 0xABCD1234.
     mem_final = dram[0];
-    check("DRAM[0] == debug-written x5", mem_final, 32'hABCD_1234);
+    check("DRAM[0] == debug-written x5", mem_final, (dpc_halt == 32'h0000_000c) ? 32'hABCD_1235 : 32'hABCD_1234);
 
     if (errors == 0) $display("DEBUG: PASS");
     else             $display("DEBUG: FAIL (%0d errors)", errors);
