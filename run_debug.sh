@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 source tests/sim_check.sh
-G=shared/gandiva/rtl
+G=shared/three_sipp_esr/rtl
 mkdir -p sim
 
 die() { echo "ERROR: $*" >&2; exit 1; }

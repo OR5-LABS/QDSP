@@ -1,6 +1,6 @@
 // ============================================================================
 // tb_naada_debug.sv — self-checking RISC-V Debug-Module testbench for the
-// DISTINCT Naada DSP core. Unlike the pipelined Gandiva family top (full JTAG
+// DISTINCT Naada DSP core. Unlike the pipelined Three-SIPP-ESR family top (full JTAG
 // TAP + DMI + system-bus), Naada exposes a DIRECT DMI-style abstract-command
 // port set on naada_core (dbg_haltreq/resumereq/halted + abstract GPR
 // read/write + dpc). This TB drives those ports at the core level and proves a
