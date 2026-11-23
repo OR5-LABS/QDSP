@@ -16,7 +16,7 @@
 // Address map (family-consistent): IMEM @0 · tohost @0x2000_0000 · DRAM
 // @0x8000_0000. The DSP accumulator is architectural state inside naada_core.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module naada_soc
   import gandiva_pkg::*;

@@ -10,7 +10,7 @@
 // same base, so the tests execute at their real link addresses — no aliasing.
 // tohost stays at the family-standard 0x2000_0000; a store there ends the run.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module naada_isa_soc
   import gandiva_pkg::*;
