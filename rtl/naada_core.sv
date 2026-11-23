@@ -54,7 +54,7 @@
 //                                   is the inner loop of a Viterbi convolutional
 //                                   decoder: one ACS per trellis state per step.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module naada_core
   import gandiva_pkg::*;

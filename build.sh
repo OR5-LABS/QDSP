@@ -17,8 +17,8 @@ mkdir -p sim programs/build
 
 echo "Building Naada SoC (distinct naada_core + in-pipeline DSP ISA)..."
 ivl_build sim/tb_naada -g2012 -I "$G" -I rtl \
-  "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
-  "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
+  "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
+  "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
   rtl/naada_core.sv rtl/naada_soc.sv tb/tb_naada.sv
 
 echo "Running Naada DSP smoke..."

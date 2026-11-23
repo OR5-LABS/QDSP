@@ -39,7 +39,7 @@ skip_reason() {
 
 echo "Building Naada ISA-test SoC (unified RAM @0x8000_0000)..."
 ivl_build sim/tb_naada_isa -I "$G" -I rtl -I isa \
-  "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
+  "$G/three_sipp_esr_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
   "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
   rtl/naada_core.sv isa/naada_isa_soc.sv isa/tb_naada_isa.sv
 
