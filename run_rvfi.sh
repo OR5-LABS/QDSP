@@ -16,8 +16,8 @@ mkdir -p sim programs/build
 
 echo "Building Naada RVFI testbench (-DRISCV_FORMAL)..."
 ivl_build sim/tb_naada_rvfi -DRISCV_FORMAL -I "$G" -I rtl \
-  "$G/three_sipp_esr_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
-  "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
+  "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
+  "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
   rtl/naada_core.sv rtl/naada_soc.sv tb/tb_naada_rvfi.sv
 
 echo "Running Naada RVFI checker..."

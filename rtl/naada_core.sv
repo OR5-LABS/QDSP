@@ -2,16 +2,16 @@
 // naada_core.sv — "Naada" DSP-class RV32IM core (DISTINCT implementation).
 //
 // This is an ORIGINAL, from-scratch core for the OR5 family. It does NOT
-// instantiate gandiva_core; it has its own fetch/decode/execute/writeback
+// instantiate three_sipp_esr_core; it has its own fetch/decode/execute/writeback
 // datapath. Only the STATELESS shared math leaf cells are reused:
-//   gandiva_alu, gandiva_muldiv, gandiva_regfile, gandiva_immgen.
+//   three_sipp_esr_alu, three_sipp_esr_muldiv, three_sipp_esr_regfile, three_sipp_esr_immgen.
 //
 // Microarchitecture (3 lines):
 //   * Two-phase in-order pipeline: IF stage latches PC+instr; a single combined
 //     DECODE/EXECUTE/MEM/WB stage does everything else in one cycle. Multi-cycle
-//     RV32M ops stall the pipe via a `busy` handshake to gandiva_muldiv; loads
+//     RV32M ops stall the pipe via a `busy` handshake to three_sipp_esr_muldiv; loads
 //     use a 1-cycle memory-wait FSM so synchronous DMEM read data settles.
-//   * Register writeback is combinational into gandiva_regfile (WRITE_FIRST=0),
+//   * Register writeback is combinational into three_sipp_esr_regfile (WRITE_FIRST=0),
 //     avoiding read->write->read loops the multi-cycle style would otherwise form.
 //   * A DEDICATED architectural DSP datapath: a signed 32-bit accumulator `dsp_acc`
 //     plus a sticky saturation flag, driven by REAL in-pipeline custom-0 (0x0B)
@@ -57,7 +57,7 @@
 `include "three_sipp_esr_pkg.sv"
 
 module naada_core
-  import gandiva_pkg::*;
+  import three_sipp_esr_pkg::*;
 #(
   // Reset vector. The product SoC (rtl/naada_soc.sv) boots from IMEM 0 and
   // leaves this at 0; the ISA-test SoC (isa/naada_isa_soc.sv) sets it to the
@@ -170,7 +170,7 @@ module naada_core
   wire [15:0] fetch_half = pc[1] ? imem_rdata[31:16] : imem_rdata[15:0];
   wire [31:0] c_instr32;
   wire        c_is_comp, c_illegal;
-  gandiva_rvc u_rvc (.instr16(fetch_half), .instr32(c_instr32),
+  three_sipp_esr_rvc u_rvc (.instr16(fetch_half), .instr32(c_instr32),
                      .is_compressed(c_is_comp), .decomp_illegal(c_illegal));
 
   // A full (uncompressed) 32-bit instr at an odd halfword straddles two words.
@@ -194,7 +194,7 @@ module naada_core
 
   // ---- immediates (shared leaf cell) ---------------------------------------
   wire [XLEN-1:0] imm_i, imm_s, imm_b, imm_u, imm_j;
-  gandiva_immgen u_imm (
+  three_sipp_esr_immgen u_imm (
     .instr(instr), .imm_i(imm_i), .imm_s(imm_s),
     .imm_b(imm_b), .imm_u(imm_u), .imm_j(imm_j)
   );
@@ -220,14 +220,14 @@ module naada_core
   wire             rf_we_mux  = dbg_mode ? dbg_ar_wr    : rf_we;
   wire [4:0]       rf_wa_mux  = dbg_mode ? dbg_ar_regno : rd;
   wire [XLEN-1:0]  rf_wd_mux  = dbg_mode ? dbg_ar_wdata : rf_wd;
-  gandiva_regfile #(.WRITE_FIRST(0)) u_rf (
+  three_sipp_esr_regfile #(.WRITE_FIRST(0)) u_rf (
     .clk(clk), .ra1(rf_ra1_mux), .ra2(rs2_a), .rd1(rs1_v), .rd2(rs2_v),
     .we(rf_we_mux), .wa(rf_wa_mux), .wd(rf_wd_mux)
   );
   // Abstract read data = whatever rd1 returns for the addressed GPR (async).
   assign dbg_ar_rdata = rs1_v;
 `else
-  gandiva_regfile #(.WRITE_FIRST(0)) u_rf (
+  three_sipp_esr_regfile #(.WRITE_FIRST(0)) u_rf (
     .clk(clk), .ra1(rs1_a), .ra2(rs2_a), .rd1(rs1_v), .rd2(rs2_v),
     .we(rf_we), .wa(rd), .wd(rf_wd)
   );
@@ -323,7 +323,7 @@ module naada_core
 
   // ---- ALU (shared leaf cell) ----------------------------------------------
   wire [XLEN-1:0] alu_y;
-  gandiva_alu u_alu (.op(alu_op), .a(op_a), .b(op_b), .y(alu_y));
+  three_sipp_esr_alu u_alu (.op(alu_op), .a(op_a), .b(op_b), .y(alu_y));
 
   // ==========================================================================
   // RV32M multi-cycle unit (shared leaf cell) + handshake FSM
@@ -345,7 +345,7 @@ module naada_core
   logic md_start;
   logic md_busy, md_done;
   logic [XLEN-1:0] md_result;
-  gandiva_muldiv u_md (
+  three_sipp_esr_muldiv u_md (
     .clk(clk), .rst(rst), .start(md_start), .op(md_op),
     .a(rs1_v), .b(rs2_v), .busy(md_busy), .done(md_done), .result(md_result)
   );

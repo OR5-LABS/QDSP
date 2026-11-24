@@ -10,8 +10,8 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 
 echo "Building Naada debug testbench (-DRISCV_DEBUG)..."
 ivl_build sim/tb_naada_debug -DRISCV_DEBUG -I "$G" -I rtl \
-  "$G/three_sipp_esr_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
-  "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
+  "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
+  "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
   rtl/naada_core.sv tb/tb_naada_debug.sv
 
 echo "== Naada debug: healthy build =="
@@ -31,8 +31,8 @@ set -e
 echo ""
 echo "== Naada debug: no bus activity while halted (AMO / misaligned store) =="
 ivl_build sim/tb_naada_debug_mem -DRISCV_DEBUG -I "$G" -I rtl \
-  "$G/three_sipp_esr_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
-  "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
+  "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
+  "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
   rtl/naada_core.sv tb/tb_naada_debug_mem.sv
 mlog=sim/tb_naada_debug_mem.run.log
 "$VVP" -n sim/tb_naada_debug_mem 2>&1 | tee "$mlog"
