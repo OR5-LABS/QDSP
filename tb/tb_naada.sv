@@ -16,6 +16,7 @@ module tb_naada;
 
   string imem_file; integer i;
   integer cycle = 0, maxcyc = 50000000;
+  integer n_ret = 0;
   initial begin
     if (!$value$plusargs("IMEM=%s", imem_file)) begin $display("FATAL: no +IMEM"); $finish; end
     if ($value$plusargs("MAXCYC=%d", maxcyc)) ;
@@ -36,8 +37,10 @@ module tb_naada;
 
   always @(posedge clk) begin
     if (!rst) cycle <= cycle + 1;
+    if (!rst && rv) n_ret <= n_ret + 1;
     if (tohost_we) begin
       $display("[TB] tohost = 0x%08x at cycle %0d", tohost, cycle);
+      $display("[TB] retired = %0d", n_ret);
       if (tohost == 32'd1) $display("[TB] PASS");
       else $display("[TB] FAIL (code %0d)", tohost);
       $finish;
