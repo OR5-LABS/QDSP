@@ -1,5 +1,5 @@
 {
-  "core": "naada",
+  "core": "qdsp",
   "description": "DSP-class RV32IM processor core with in-pipeline saturating MAC and SIMD instructions",
   "verification_status": "PASS",
   "regression": {
@@ -94,15 +94,15 @@
       },
       {
         "test": "rv32mi/lh-misaligned",
-        "reason": "expects a misaligned-access exception; Naada completes misaligned accesses in hardware"
+        "reason": "expects a misaligned-access exception; QDSP completes misaligned accesses in hardware"
       },
       {
         "test": "rv32mi/lw-misaligned",
-        "reason": "expects a misaligned-access exception; Naada completes misaligned accesses in hardware"
+        "reason": "expects a misaligned-access exception; QDSP completes misaligned accesses in hardware"
       },
       {
         "test": "rv32mi/ma_addr",
-        "reason": "expects misaligned load/store address exceptions; Naada completes them in hardware"
+        "reason": "expects misaligned load/store address exceptions; QDSP completes them in hardware"
       },
       {
         "test": "rv32mi/ma_fetch",
@@ -126,7 +126,7 @@
       },
       {
         "test": "rv32mi/sh-misaligned",
-        "reason": "expects a misaligned-access exception; Naada completes misaligned accesses in hardware"
+        "reason": "expects a misaligned-access exception; QDSP completes misaligned accesses in hardware"
       },
       {
         "test": "rv32mi/shamt",
@@ -134,7 +134,7 @@
       },
       {
         "test": "rv32mi/sw-misaligned",
-        "reason": "expects a misaligned-access exception; Naada completes misaligned accesses in hardware"
+        "reason": "expects a misaligned-access exception; QDSP completes misaligned accesses in hardware"
       },
       {
         "test": "rv32mi/zicntr",

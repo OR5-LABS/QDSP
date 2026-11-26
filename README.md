@@ -1,6 +1,6 @@
 <div align="center">
 
-# Naada
+# QDSP
 
 **High-Performance DSP-Class RV32IM RISC-V Core with In-Pipeline MAC & SIMD**
 
@@ -14,7 +14,7 @@
 
 ---
 
-**Naada** ("primordial sound / vibration") is a synthesizable SystemVerilog DSP-class 32-bit RISC-V processor core designed for baseband, radar, and signal processing workloads. Unlike general-purpose cores, Naada features dedicated in-pipeline saturating arithmetic and packed SIMD instructions within the custom-0 (`0x0B`) opcode space, executing directly in the datapath without peripheral bus overhead.
+**QDSP** ("primordial sound / vibration") is a synthesizable SystemVerilog DSP-class 32-bit RISC-V processor core designed for baseband, radar, and signal processing workloads. Unlike general-purpose cores, QDSP features dedicated in-pipeline saturating arithmetic and packed SIMD instructions within the custom-0 (`0x0B`) opcode space, executing directly in the datapath without peripheral bus overhead.
 
 ---
 
@@ -52,7 +52,7 @@ Synthesized and implemented with **AMD Vivado** targeting the **Digilent Arty A7
 
 | Component / Target | Slice LUTs | Logic LUTs | Memory LUTs | Registers (FF) | DSP48E1 | Block RAM | LUT Utilization |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Naada Core (OOC)** | **2,785** | 2,737 | 48 | **403** | **19** | **0** | **4.4%** |
+| **QDSP Core (OOC)** | **2,785** | 2,737 | 48 | **403** | **19** | **0** | **4.4%** |
 
 - **Target Device**: Digilent Arty A7-100T (`xc7a100tcsg324-1`)
 - **Slice LUTs**: 2,785 (2,737 Logic, 48 Memory / LUTRAM) — 4.4% utilization (out of 63,400)
@@ -121,10 +121,10 @@ Verification matrix and test status details: **[tests.md](tests.md)**
 ## Repository Structure
 
 ```text
-naada/
+qdsp/
 ├── rtl/                        # Synthesizable SystemVerilog RTL (untouched)
-│   ├── naada_core.sv           # DSP-class core with custom-0 opcode execution
-│   └── naada_soc.sv            # Unified SoC wrapper with IMEM/DRAM/tohost
+│   ├── qdsp_core.sv           # DSP-class core with custom-0 opcode execution
+│   └── qdsp_soc.sv            # Unified SoC wrapper with IMEM/DRAM/tohost
 ├── shared/three_sipp_esr/rtl/         # Shared Three-SIPP-ESR sub-modules (untouched)
 ├── tb/                         # Testbenches (Verilator-compatible)
 ├── coremark/                   # Bare-metal CoreMark 1.0 suite
@@ -141,4 +141,4 @@ naada/
 
 ## License
 
-Naada is licensed under the **MIT License**. See [LICENSE](LICENSE) for details.
+QDSP is licensed under the **MIT License**. See [LICENSE](LICENSE) for details.

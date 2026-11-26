@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run_debug.sh — build & run the Naada RISC-V Debug-Module testbench under Verilator.
+# run_debug.sh — build & run the QDSP RISC-V Debug-Module testbench under Verilator.
 set -euo pipefail
 cd "$(dirname "$0")"
 source tests/sim_check.sh
@@ -8,34 +8,34 @@ mkdir -p sim
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 
-echo "Building Naada debug testbench (-DRISCV_DEBUG)..."
-ivl_build sim/tb_naada_debug -DRISCV_DEBUG -I "$G" -I rtl \
+echo "Building QDSP debug testbench (-DRISCV_DEBUG)..."
+ivl_build sim/tb_qdsp_debug -DRISCV_DEBUG -I "$G" -I rtl \
   "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
   "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
-  rtl/naada_core.sv tb/tb_naada_debug.sv
+  rtl/qdsp_core.sv tb/tb_qdsp_debug.sv
 
-echo "== Naada debug: healthy build =="
-hlog=sim/tb_naada_debug.run.log
-"$VVP" -n sim/tb_naada_debug 2>&1 | tee "$hlog"
+echo "== QDSP debug: healthy build =="
+hlog=sim/tb_qdsp_debug.run.log
+"$VVP" -n sim/tb_qdsp_debug 2>&1 | tee "$hlog"
 vrc=${PIPESTATUS[0]}
 [ "$vrc" -eq 0 ] || die "vvp exited $vrc on the healthy run"
 
 echo ""
-echo "== Naada debug: NEGATIVE CONTROL (+NEGCTL=1, skip x5 debug write) =="
-nlog=sim/tb_naada_debug.negctl.log
+echo "== QDSP debug: NEGATIVE CONTROL (+NEGCTL=1, skip x5 debug write) =="
+nlog=sim/tb_qdsp_debug.negctl.log
 set +e
-"$VVP" -n sim/tb_naada_debug +NEGCTL=1 2>&1 | tee "$nlog"
+"$VVP" -n sim/tb_qdsp_debug +NEGCTL=1 2>&1 | tee "$nlog"
 vrc=${PIPESTATUS[0]}
 set -e
 
 echo ""
-echo "== Naada debug: no bus activity while halted (AMO / misaligned store) =="
-ivl_build sim/tb_naada_debug_mem -DRISCV_DEBUG -I "$G" -I rtl \
+echo "== QDSP debug: no bus activity while halted (AMO / misaligned store) =="
+ivl_build sim/tb_qdsp_debug_mem -DRISCV_DEBUG -I "$G" -I rtl \
   "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
   "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
-  rtl/naada_core.sv tb/tb_naada_debug_mem.sv
-mlog=sim/tb_naada_debug_mem.run.log
-"$VVP" -n sim/tb_naada_debug_mem 2>&1 | tee "$mlog"
+  rtl/qdsp_core.sv tb/tb_qdsp_debug_mem.sv
+mlog=sim/tb_qdsp_debug_mem.run.log
+"$VVP" -n sim/tb_qdsp_debug_mem 2>&1 | tee "$mlog"
 vrc=${PIPESTATUS[0]}
 [ "$vrc" -eq 0 ] || die "vvp exited $vrc on the bus-quiet run"
 

@@ -1,5 +1,5 @@
 // ============================================================================
-// naada_core.sv — "Naada" DSP-class RV32IM core (DISTINCT implementation).
+// qdsp_core.sv — "QDSP" DSP-class RV32IM core (DISTINCT implementation).
 //
 // This is an ORIGINAL, from-scratch core for the OR5 family. It does NOT
 // instantiate three_sipp_esr_core; it has its own fetch/decode/execute/writeback
@@ -56,11 +56,11 @@
 // ============================================================================
 `include "three_sipp_esr_pkg.sv"
 
-module naada_core
+module qdsp_core
   import three_sipp_esr_pkg::*;
 #(
-  // Reset vector. The product SoC (rtl/naada_soc.sv) boots from IMEM 0 and
-  // leaves this at 0; the ISA-test SoC (isa/naada_isa_soc.sv) sets it to the
+  // Reset vector. The product SoC (rtl/qdsp_soc.sv) boots from IMEM 0 and
+  // leaves this at 0; the ISA-test SoC (isa/qdsp_isa_soc.sv) sets it to the
   // 0x8000_0000 base the official riscv-tests link at.
   parameter logic [XLEN-1:0] RESET_PC = 32'h0000_0000
 )(
@@ -825,7 +825,7 @@ module naada_core
   // ==========================================================================
   // RVFI — RISC-V Formal Interface (retire-aligned, one instruction per commit)
   // ==========================================================================
-  // Naada commits exactly one architectural instruction per `advance` (the
+  // QDSP commits exactly one architectural instruction per `advance` (the
   // multi-cycle muldiv / load-wait / misaligned-beat / straddle cycles are all
   // NON-advancing, so they do not produce spurious RVFI channels). Every RVFI
   // field therefore reflects the SAME instruction that is committing this cycle.
@@ -843,7 +843,7 @@ module naada_core
   assign rvfi_valid     = advance && !rst;
   assign rvfi_order     = rvfi_order_r;
   assign rvfi_insn      = instr;                 // expanded 32-bit (family convention)
-  assign rvfi_trap      = 1'b0;                  // naada has no trap on the tested ISA
+  assign rvfi_trap      = 1'b0;                  // qdsp has no trap on the tested ISA
   assign rvfi_halt      = 1'b0;
   assign rvfi_intr      = 1'b0;                  // no interrupts in this core
   assign rvfi_mode      = 2'b11;                 // M-mode
