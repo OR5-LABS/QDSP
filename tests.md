@@ -1,6 +1,6 @@
-# Verification & Test Report — naada
+# Verification & Test Report — qdsp
 
-**Core Identity:** naada — Ultra-Low-Power Acoustic / Sensor Processing RV32IM Microcontroller Core  
+**Core Identity:** qdsp — Ultra-Low-Power Acoustic / Sensor Processing RV32IM Microcontroller Core  
 **Target Architecture:** `RV32IM + Zicsr`  
 **Pipeline Microarchitecture:** 3-Stage In-Order Pipeline (Fetch, Decode/Execute, Writeback) Optimized for Acoustic DSP & Sensor Hubs  
 **Target FPGA Platform:** Digilent Arty A7-100T (`xc7a100tcsg324-1`)  
@@ -56,17 +56,17 @@ Tests skipped by the test harness represent documented microarchitectural design
 | `rv32mi/csr` | needs the machine/supervisor CSR file and mret |
 | `rv32mi/illegal` | needs an illegal-instruction trap to mtvec |
 | `rv32mi/instret_overflow` | needs the minstret counter CSR |
-| `rv32mi/lh-misaligned` | expects a misaligned-access exception; Naada completes misaligned accesses in hardware |
-| `rv32mi/lw-misaligned` | expects a misaligned-access exception; Naada completes misaligned accesses in hardware |
-| `rv32mi/ma_addr` | expects misaligned load/store address exceptions; Naada completes them in hardware |
+| `rv32mi/lh-misaligned` | expects a misaligned-access exception; QDSP completes misaligned accesses in hardware |
+| `rv32mi/lw-misaligned` | expects a misaligned-access exception; QDSP completes misaligned accesses in hardware |
+| `rv32mi/ma_addr` | expects misaligned load/store address exceptions; QDSP completes them in hardware |
 | `rv32mi/ma_fetch` | needs a misaligned-fetch exception and mtvec |
 | `rv32mi/mcsr` | needs the machine CSRs (mstatus/misa/mvendorid/...) |
 | `rv32mi/pmpaddr` | needs the PMP CSRs |
 | `rv32mi/sbreak` | needs an EBREAK exception to mtvec |
 | `rv32mi/scall` | needs an ECALL exception to mtvec |
-| `rv32mi/sh-misaligned` | expects a misaligned-access exception; Naada completes misaligned accesses in hardware |
+| `rv32mi/sh-misaligned` | expects a misaligned-access exception; QDSP completes misaligned accesses in hardware |
 | `rv32mi/shamt` | expects an illegal-instruction trap for shamt[5] |
-| `rv32mi/sw-misaligned` | expects a misaligned-access exception; Naada completes misaligned accesses in hardware |
+| `rv32mi/sw-misaligned` | expects a misaligned-access exception; QDSP completes misaligned accesses in hardware |
 | `rv32mi/zicntr` | needs the Zicntr counter CSRs (cycle/time/instret) |
 
 ---

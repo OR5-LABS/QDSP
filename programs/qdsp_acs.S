@@ -1,6 +1,6 @@
-# naada_acs.S — directed test for the Viterbi Add-Compare-Select (ACS) butterfly.
+# qdsp_acs.S — directed test for the Viterbi Add-Compare-Select (ACS) butterfly.
 #
-# Exercises the custom-1 (0x2B) ACS instruction added to naada_core:
+# Exercises the custom-1 (0x2B) ACS instruction added to qdsp_core:
 #   ACS rd, rs1, rs2  .insn r 0x2B, 0x0, 0x0, rd, rs1, rs2
 #   rs1 = {pm1:hi16, pm0:lo16}  rs2 = {bm1:hi16, bm0:lo16}   (unsigned-16 metrics)
 #   c0 = min(pm0+bm0, 0xFFFF)   c1 = min(pm1+bm1, 0xFFFF)

@@ -1,10 +1,10 @@
 // ============================================================================
-// naada_soc.sv — "Naada" (primordial sound / vibration): a DSP-class core for
+// qdsp_soc.sv — "QDSP" (primordial sound / vibration): a DSP-class core for
 // telecom 5G baseband and radar signal processing.
 //
-// Naada is the OR5 family's DSP class. Unlike the other family tops, it does
+// QDSP is the OR5 family's DSP class. Unlike the other family tops, it does
 // NOT reuse three_sipp_esr_core — it instantiates its OWN distinct pipeline,
-// naada_core, which decodes and EXECUTES real in-pipeline DSP instructions in
+// qdsp_core, which decodes and EXECUTES real in-pipeline DSP instructions in
 // the custom-0 (0x0B) opcode space:
 //   * QMAC   — saturating fixed-point multiply-accumulate into an architectural
 //              accumulator (acc += rs1*rs2, 64-bit sum clamped to INT32);
@@ -14,11 +14,11 @@
 // in 5G/radar front-ends, now living IN the datapath (no MMIO peripheral).
 //
 // Address map (family-consistent): IMEM @0 · tohost @0x2000_0000 · DRAM
-// @0x8000_0000. The DSP accumulator is architectural state inside naada_core.
+// @0x8000_0000. The DSP accumulator is architectural state inside qdsp_core.
 // ============================================================================
 `include "three_sipp_esr_pkg.sv"
 
-module naada_soc
+module qdsp_soc
   import three_sipp_esr_pkg::*;
 #(
   parameter int unsigned IMEM_WORDS = 8192,
@@ -46,7 +46,7 @@ module naada_soc
   logic [3:0]      dmem_be;
 
   // ---- DSP-class core: OWN distinct pipeline (not three_sipp_esr_core) -------------
-  naada_core u_core (
+  qdsp_core u_core (
     .clk(clk), .rst(rst),
     .imem_addr(imem_addr), .imem_rdata(imem_rdata),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),

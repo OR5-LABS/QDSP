@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # run_isa.sh — build & run the OFFICIAL riscv-tests ISA suites on the real
-# naada_core, in Verilator.
+# qdsp_core, in Verilator.
 set -euo pipefail
 cd "$(dirname "$0")"
 source tests/sim_check.sh
@@ -24,8 +24,8 @@ skip_reason() {
     illegal)          echo "needs an illegal-instruction trap to mtvec" ;;
     instret_overflow) echo "needs the minstret counter CSR" ;;
     lh-misaligned|lw-misaligned|sh-misaligned|sw-misaligned)
-                      echo "expects a misaligned-access exception; Naada completes misaligned accesses in hardware" ;;
-    ma_addr)          echo "expects misaligned load/store address exceptions; Naada completes them in hardware" ;;
+                      echo "expects a misaligned-access exception; QDSP completes misaligned accesses in hardware" ;;
+    ma_addr)          echo "expects misaligned load/store address exceptions; QDSP completes them in hardware" ;;
     ma_fetch)         echo "needs a misaligned-fetch exception and mtvec" ;;
     mcsr)             echo "needs the machine CSRs (mstatus/misa/mvendorid/...)" ;;
     pmpaddr)          echo "needs the PMP CSRs" ;;
@@ -37,11 +37,11 @@ skip_reason() {
   esac
 }
 
-echo "Building Naada ISA-test SoC (unified RAM @0x8000_0000)..."
-ivl_build sim/tb_naada_isa -I "$G" -I rtl -I isa \
+echo "Building QDSP ISA-test SoC (unified RAM @0x8000_0000)..."
+ivl_build sim/tb_qdsp_isa -I "$G" -I rtl -I isa \
   "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
   "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
-  rtl/naada_core.sv isa/naada_isa_soc.sv isa/tb_naada_isa.sv
+  rtl/qdsp_core.sv isa/qdsp_isa_soc.sv isa/tb_qdsp_isa.sv
 
 pass=0; fail=0; skip=0; failed=""
 for d in $DIRS; do
@@ -63,7 +63,7 @@ for d in $DIRS; do
     "$OBJCOPY" -O binary "$BUILD/$t.elf" "$BUILD/$t.bin" || die "objcopy of $t.elf"
     "$PYTHON" shared/sw/bin2hex.py "$BUILD/$t.bin" "$BUILD/$t.hex" > /dev/null \
       || die "bin2hex of $t.bin"
-    res=$("$VVP" -n sim/tb_naada_isa +HEX="$(pwd)/$BUILD/$t.hex" 2>&1 | grep -a '^RESULT:')
+    res=$("$VVP" -n sim/tb_qdsp_isa +HEX="$(pwd)/$BUILD/$t.hex" 2>&1 | grep -a '^RESULT:')
     if [ "${res#RESULT: PASS}" != "$res" ]; then
       printf "  %-20s PASS%s\n" "$d/$t" "${res#RESULT: PASS}"; pass=$((pass+1))
     else
@@ -73,7 +73,7 @@ for d in $DIRS; do
   done
 done
 
-echo "==== riscv-tests on Naada: $pass passed, $fail failed, $skip skipped (of $((pass+fail+skip))) ===="
+echo "==== riscv-tests on QDSP: $pass passed, $fail failed, $skip skipped (of $((pass+fail+skip))) ===="
 [ -n "$failed" ] && echo "FAILED:$failed"
 [ "$fail" -eq 0 ] || exit 1
 [ "$pass" -gt 0 ] || die "no tests ran"

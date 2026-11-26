@@ -1,13 +1,13 @@
 // ============================================================================
-// tb_naada_rvfi.sv — self-checking RVFI testbench for the DISTINCT Naada core.
-//   iverilog -g2012 -DRISCV_FORMAL ... ; vvp sim/tb_naada_rvfi +IMEM=<hex>
+// tb_qdsp_rvfi.sv — self-checking RVFI testbench for the DISTINCT QDSP core.
+//   iverilog -g2012 -DRISCV_FORMAL ... ; vvp sim/tb_qdsp_rvfi +IMEM=<hex>
 //
-// Naada commits exactly one architectural instruction per `advance` (its
+// QDSP commits exactly one architectural instruction per `advance` (its
 // multi-cycle muldiv / load-wait / misaligned-beat / RVC-straddle cycles are
 // all NON-advancing), so a single RVFI channel is exact. This TB references the
 // core's RVFI port hierarchically (dut.u_core.rvfi_*), exactly like
 // tb_three_sipp_esr_rvfi / tb_three_sipp_em_rvfi do, and asserts the core riscv-formal
-// invariants over a real program run (naada_smoke):
+// invariants over a real program run (qdsp_smoke):
 //   (a) rvfi_order increments by exactly 1 on each rvfi_valid;
 //   (b) rvfi_rd_addr==0  =>  rvfi_rd_wdata==0;
 //   (c) pc continuity: pc_wdata[n] == pc_rdata[n+1] (no traps in the program);
@@ -20,13 +20,13 @@
 // ============================================================================
 `timescale 1ns/1ps
 
-module tb_naada_rvfi;
+module tb_qdsp_rvfi;
   logic clk = 1'b0; always #5 clk = ~clk;
   logic rst;
   logic [31:0] tohost; logic tohost_we;
   logic        rv; logic [31:0] rpc, rins, rval; logic rwe; logic [4:0] rrd;
 
-  naada_soc dut (
+  qdsp_soc dut (
     .clk(clk), .rst(rst),
     .tohost(tohost), .tohost_we(tohost_we),
     .retire_valid(rv), .retire_pc(rpc), .retire_instr(rins),

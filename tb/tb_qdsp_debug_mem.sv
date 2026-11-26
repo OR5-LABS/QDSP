@@ -1,7 +1,7 @@
 // ============================================================================
-// tb_naada_debug_mem.sv — "the bus is quiet while the hart is parked".
+// tb_qdsp_debug_mem.sv — "the bus is quiet while the hart is parked".
 //
-// While naada_core is halted in debug mode, the abstract-command interface
+// While qdsp_core is halted in debug mode, the abstract-command interface
 // hijacks regfile read port 1 (rs1), so every address the datapath derives from
 // rs1 is bogus. The core must therefore drive NO data-memory access at all
 // while dbg_halted is high, and the instruction that was in EX at the halt must
@@ -18,11 +18,11 @@
 //   2. the target DRAM word does not change while halted;
 //   3. the core resumes and the loop makes progress again.
 //
-//   iverilog -g2012 -DRISCV_DEBUG ... ; vvp sim/tb_naada_debug_mem
+//   iverilog -g2012 -DRISCV_DEBUG ... ; vvp sim/tb_qdsp_debug_mem
 // ============================================================================
 `timescale 1ns/1ps
 
-module tb_naada_debug_mem;
+module tb_qdsp_debug_mem;
   logic clk = 1'b0; always #5 clk = ~clk;
   logic rst;
 
@@ -43,7 +43,7 @@ module tb_naada_debug_mem;
   logic [4:0]  dbg_ar_regno;
   logic [31:0] dbg_ar_wdata, dbg_ar_rdata, dbg_dpc;
 
-  naada_core u_core (
+  qdsp_core u_core (
     .clk(clk), .rst(rst),
     .imem_addr(imem_addr), .imem_rdata(imem_rdata),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),

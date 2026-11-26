@@ -1,6 +1,6 @@
-# Benchmark Reports — Naada
+# Benchmark Reports — QDSP
 
-Detailed results from running CoreMark 1.0 and Dhrystone 2.1 on the **Naada** DSP-class RV32IM processor core with in-pipeline saturating MAC and SIMD instructions. Measurements are taken in cycle-accurate Verilator simulation at a 50 MHz equivalent clock.
+Detailed results from running CoreMark 1.0 and Dhrystone 2.1 on the **QDSP** DSP-class RV32IM processor core with in-pipeline saturating MAC and SIMD instructions. Measurements are taken in cycle-accurate Verilator simulation at a 50 MHz equivalent clock.
 
 ---
 

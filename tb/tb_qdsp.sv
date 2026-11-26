@@ -1,14 +1,14 @@
-// tb_naada.sv — smoke testbench for the Naada DSP MAC SoC.
-//   sim/tb_naada +IMEM=programs/build/naada_smoke.hex
+// tb_qdsp.sv — smoke testbench for the QDSP DSP MAC SoC.
+//   sim/tb_qdsp +IMEM=programs/build/qdsp_smoke.hex
 // tohost == 1 -> PASS, else FAIL.
 `timescale 1ns/1ps
-module tb_naada;
+module tb_qdsp;
   logic clk = 1'b0; always #5 clk = ~clk;
   logic rst;
   logic [31:0] tohost; logic tohost_we;
   logic rv; logic [31:0] rpc, rins, rval; logic rwe; logic [4:0] rrd;
 
-  naada_soc dut(
+  qdsp_soc dut(
     .clk(clk), .rst(rst), .tohost(tohost), .tohost_we(tohost_we),
     .retire_valid(rv), .retire_pc(rpc), .retire_instr(rins),
     .retire_rd_we(rwe), .retire_rd(rrd), .retire_rd_val(rval)

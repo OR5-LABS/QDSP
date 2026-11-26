@@ -1,5 +1,5 @@
 # ============================================================================
-# Naada Top-Level Makefile
+# QDSP Top-Level Makefile
 # ============================================================================
 
 SHELL := /usr/bin/env bash
@@ -41,7 +41,7 @@ clean:
 	rm -f dhrystone/src/*.elf dhrystone/src/*.bin dhrystone/src/*.hex dhrystone/src/*.log
 
 help:
-	@echo "Naada DSP MAC Build System"
+	@echo "QDSP DSP MAC Build System"
 	@echo "Targets:"
 	@echo "  make sim        - Run baseline DSP smoke test in Verilator"
 	@echo "  make bench      - Run CoreMark and Dhrystone benchmarks"

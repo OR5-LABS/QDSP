@@ -1,8 +1,8 @@
 // ============================================================================
-// tb_naada_debug.sv — self-checking RISC-V Debug-Module testbench for the
-// DISTINCT Naada DSP core. Unlike the pipelined Three-SIPP-ESR family top (full JTAG
-// TAP + DMI + system-bus), Naada exposes a DIRECT DMI-style abstract-command
-// port set on naada_core (dbg_haltreq/resumereq/halted + abstract GPR
+// tb_qdsp_debug.sv — self-checking RISC-V Debug-Module testbench for the
+// DISTINCT QDSP DSP core. Unlike the pipelined Three-SIPP-ESR family top (full JTAG
+// TAP + DMI + system-bus), QDSP exposes a DIRECT DMI-style abstract-command
+// port set on qdsp_core (dbg_haltreq/resumereq/halted + abstract GPR
 // read/write + dpc). This TB drives those ports at the core level and proves a
 // minimal-but-REAL debug flow end to end:
 //
@@ -22,11 +22,11 @@
 // memory check MUST fail — proving the check actually depends on the debug
 // write. Healthy build: NEGCTL=0 -> DEBUG: PASS ; NEGCTL=1 -> DEBUG: FAIL.
 //
-//   iverilog -g2012 -DRISCV_DEBUG ... ; vvp sim/tb_naada_debug [+NEGCTL=1]
+//   iverilog -g2012 -DRISCV_DEBUG ... ; vvp sim/tb_qdsp_debug [+NEGCTL=1]
 // ============================================================================
 `timescale 1ns/1ps
 
-module tb_naada_debug;
+module tb_qdsp_debug;
   logic clk = 1'b0; always #5 clk = ~clk;
   logic rst;
 
@@ -50,7 +50,7 @@ module tb_naada_debug;
   logic [4:0]  dbg_ar_regno;
   logic [31:0] dbg_ar_wdata, dbg_ar_rdata, dbg_dpc;
 
-  naada_core u_core (
+  qdsp_core u_core (
     .clk(clk), .rst(rst),
     .imem_addr(imem_addr), .imem_rdata(imem_rdata),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),
