@@ -68,8 +68,8 @@ Measured in cycle-accurate Verilator simulation and bare-metal execution on phys
 
 | Benchmark | Simulation (Verilator) | FPGA (Arty A7-100T @ 50 MHz) |
 | :--- | :--- | :--- |
-| **CoreMark 1.0** (10 iterations) | **2.45 CoreMark/MHz** (406,808 cycles/iter, CRC Validated) | **2.45 CoreMark/MHz** (122.50 CoreMark) |
-| **Dhrystone 2.1** (1,000 runs) | **0.98 DMIPS/MHz** (582 cycles/run, 85,907 Dhrystones/sec @ 50 MHz) | **0.98 DMIPS/MHz** (48.89 DMIPS) |
+| **CoreMark 1.0** (10 iterations) | **2.45 CoreMark/MHz** (406,808 cycles/iter, CRC Validated) | **2.45 CoreMark/MHz** (122.90 CoreMark, 4,068,081 cycles, CRC Validated) |
+| **Dhrystone 2.1** (1,000 runs) | **0.98 DMIPS/MHz** (582 cycles/run, 85,907 Dhrystones/sec @ 50 MHz) | **0.977 DMIPS/MHz** (48.894 DMIPS, 85,907 Dhrystones/sec @ 50 MHz) |
 
 ```bash
 # Run CoreMark simulation
