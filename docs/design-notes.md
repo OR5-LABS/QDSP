@@ -50,7 +50,7 @@ Recorded in an Ubuntu 24.04 container (Icarus Verilog 12, GCC 13.2 for RISC-V) o
 
 - Custom DSP instructions need hand-written assembly or intrinsics.
 - Synthesis and resource utilization evaluated for Digilent Arty A7-100T (`xc7a100tcsg324-1`).
-- No riscv-arch-test (RISCOF) formal coverage or ASIC results are published yet.
+- riscv-arch-test v2.7.4 results are in `tests.md` (run `./build.sh arch`). No formal proofs, coverage data or ASIC results are published yet.
 
 ## Vendored dependencies
 
