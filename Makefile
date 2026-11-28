@@ -5,7 +5,7 @@
 SHELL := /usr/bin/env bash
 PYTHON ?= python3
 
-.PHONY: all sim bench coremark dhrystone test isa debug rvfi acs clean help
+.PHONY: formal arch all sim bench coremark dhrystone test isa debug rvfi acs clean help
 
 all: sim
 
@@ -22,6 +22,9 @@ dhrystone:
 
 test:
 	./run_tests.sh
+
+arch:
+	$(MAKE) -C arch-test test
 
 isa:
 	./run_isa.sh
@@ -48,8 +51,12 @@ help:
 	@echo "  make coremark   - Run CoreMark 1.0 bare-metal benchmark (10 iters)"
 	@echo "  make dhrystone  - Run Dhrystone 2.1 bare-metal benchmark (1000 runs)"
 	@echo "  make test       - Run full regression suite (run_tests.sh)"
+	@echo "  make arch       - Run official RISC-V Architecture Test suite"
 	@echo "  make isa        - Run official RISC-V ISA tests (rv32ui, rv32um, rv32mi)"
 	@echo "  make debug      - Run RISC-V Debug Module verification suite"
 	@echo "  make rvfi       - Run RISC-V Formal Interface trace verification"
 	@echo "  make acs        - Run ACS (Add-Compare-Select) directed test"
 	@echo "  make clean      - Clean all build and simulation artifacts"
+
+formal:
+	./formal/run_formal.sh
