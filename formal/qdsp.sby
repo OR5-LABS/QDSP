@@ -1,0 +1,19 @@
+[options]
+mode bmc
+depth 25
+
+[engines]
+smtbmc z3
+
+[script]
+read -formal -sv three_sipp_esr_pkg.sv three_sipp_esr_alu.sv three_sipp_esr_regfile.sv three_sipp_esr_muldiv.sv three_sipp_esr_immgen.sv qdsp_core.sv qdsp_formal.sv
+prep -top qdsp_formal
+
+[files]
+shared/three_sipp_esr/rtl/three_sipp_esr_pkg.sv
+shared/three_sipp_esr/rtl/three_sipp_esr_alu.sv
+shared/three_sipp_esr/rtl/three_sipp_esr_regfile.sv
+shared/three_sipp_esr/rtl/three_sipp_esr_muldiv.sv
+shared/three_sipp_esr/rtl/three_sipp_esr_immgen.sv
+rtl/qdsp_core.sv
+formal/qdsp_formal.sv
