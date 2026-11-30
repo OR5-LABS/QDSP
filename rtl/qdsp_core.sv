@@ -60,8 +60,7 @@ module qdsp_core
   import three_sipp_esr_pkg::*;
 #(
   // Reset vector. The product SoC (rtl/qdsp_soc.sv) boots from IMEM 0 and
-  // leaves this at 0; the ISA-test SoC (isa/qdsp_isa_soc.sv) sets it to the
-  // 0x8000_0000 base the official riscv-tests link at.
+  // leaves this at 0.
   parameter logic [XLEN-1:0] RESET_PC = 32'h0000_0000
 )(
   input  logic              clk,

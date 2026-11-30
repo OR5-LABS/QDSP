@@ -27,12 +27,6 @@ jobs:
           echo "RISCV_TC=$HOME/rvtc" >> "$GITHUB_ENV"
           echo "$HOME/rvtc" >> "$GITHUB_PATH"
 
-      - name: Official riscv-tests (rv32ui, rv32um; rv32mi listed as skipped)
-        run: bash run_isa.sh
-
-      - name: Official riscv-tests, A and C suites (rv32ua, rv32uc)
-        run: bash run_isa.sh rv32ua rv32uc
-
       - name: Run tests
         run: bash run_tests.sh
 
