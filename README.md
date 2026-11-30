@@ -20,7 +20,7 @@ A compact **RV32IM + Custom-0 DSP** core written in SystemVerilog. **QDSP** ("pr
 
 | | |
 | :--- | :--- |
-| **ISA** | `RV32IM + Custom-0 DSP` (`QMAC`, `PADD16`, `QRDACC`, `QSETACC`, `QCLR`, `QRDSAT`) |
+| **ISA** | `RV32IMAC + Custom-0/1 DSP` (`QMAC`, `PADD16`, `QRDACC`, `QSETACC`, `QCLR`, `QRDSAT`, `CMULR`, `CMULI`, `ACS`) |
 | **Pipeline** | 2-phase in-order pipeline (Instruction Fetch / Execute-Memory-Writeback) |
 | **DSP Engine** | Architectural 32-bit saturating accumulator & dual-16-bit packed SIMD arithmetic |
 | **Hardware Multiplier/Divider** | Iterative multi-cycle non-blocking M-extension math unit |
