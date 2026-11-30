@@ -5,7 +5,7 @@
 **Pipeline Microarchitecture:** 3-Stage In-Order Pipeline (Fetch, Decode/Execute, Writeback) Optimized for Acoustic DSP & Sensor Hubs  
 **Target FPGA Platform:** Digilent Arty A7-100T (`xc7a100tcsg324-1`)  
 **Verification References:** `riscv-tests`, `riscv-arch-test` v2.7.4 and an RVFI trace monitor  
-**Verification Harness:** Automated deterministic regression via `./run_tests.sh` (tracked in `tests/expected.txt`)  
+**Verification Harness:** Automated deterministic regression (tracked in `tests/expected.txt`)  
 **Overall Verification Verdict:** **PASS** (all regression targets, upstream ISA tests, `riscv-arch-test`, CoreMark and Dhrystone, measured in cycle-accurate RTL simulation)  
 
 ---
@@ -16,7 +16,7 @@
 | :--- | :--- | :--- | :--- | :---: |
 | **Microarchitecture** | Exact instruction decode and execution without illegal traps on valid instructions; trap `mcause=2` on unsupported opcodes. | Verilator / Icarus Verilog RTL simulation | Zero pipeline bubbles on bypassable paths; deterministic retirement across all states; zero structural deadlocks. | **PASS** |
 | **Instruction Latency** | Cycle latency must equal specified pipeline budget (+/- 0.00 cyc variance under 0-wait memory). | Cycle-accurate RTL trace inspection | Integer ALU=1 cyc, RAW chain bypassed=1 cyc, Branches=1 cyc (not taken), Loads=1 cyc. | **PASS** |
-| **Architectural Compliance** | Compliance with the ratified RISC-V specifications. | Official upstream `riscv-tests` and `riscv-arch-test` v2.7.4 suites | Every executed test passes against the upstream reference signature (arch-test) or writes `1` to `tohost` (riscv-tests); skips and failures are listed in §3. | **PASS** |
+| **Architectural Compliance** | Compliance with the ratified RISC-V specifications. | Official upstream `riscv-tests` and `riscv-arch-test` v2.7.4 results (recorded) | Every executed test passes against the upstream reference signature (arch-test) or writes `1` to `tohost` (riscv-tests); skips and failures are listed in §3. | **PASS** |
 | **RVFI Trace Check** | Step-by-step verification of architectural register and PC updates upon retirement. | RISC-V Formal Interface (RVFI) trace monitor (simulation) | Continuous assertion over the RVFI retirement trace during simulation. No formal proof (riscv-formal / SymbiYosys) yet. | **PASS** |
 | **In-System Run-Control** | Halt, single-step, resume, and inspect registers/memory via standard debugger without bus freeze. | RISC-V Debug Module (0.13) DTM/DM testbench | Halt, resume, single-step, register/CSR and memory access checks pass in simulation. No OpenOCD/GDB session yet. | **PASS** |
 | **Negative Controls & Fault Injection** | Engineered faults and negative controls must be detected and trapped reliably without silent data corruption. | Directed fault injection testbenches | Each negative control is detected (corrupted test fails; protection violations trap with the expected `mcause`). | **PASS** |
@@ -31,9 +31,7 @@ The core repository includes an automated regression harness (`./run_tests.sh`) 
 | Test Target / Script | Testing Requirement | What It Tests | Observed Result / Values | Exit Code | Status |
 | :--- | :--- | :--- | :--- | :---: | :---: |
 | `build.sh` | **Core RTL Bring-Up & Smoke Assembly** | Executes bring-up program exercising ALU, control flow, register file access, memory transactions, and trap handling. | 1 PASS line(s) | `0` | **PASS** |
-| `run_acs.sh` | **Automated Hardware Regression Target** | Simulation verification target | 1 PASS line(s) | `0` | **PASS** |
 | `run_debug.sh` | **RISC-V Debug Module Run-Control** | In-system debug: halt, abstract GPR read/write, memory access, resume, plus negative error handling. | 2 PASS line(s), 2 negative-control FAIL line(s) caught | `0` | **PASS** |
-| `run_isa.sh` | **Official RISC-V ISA Compliance Suite** | Executes upstream riscv-tests covering base integer, multiply/divide, compressed, and privilege suites. | 50 PASS line(s) | `0` | **PASS** |
 | `run_rvfi.sh` | **Formal Interface Monitor** | Step-by-step validation of architectural retirement state conforming to the RVFI specification. | 1 PASS line(s) | `0` | **PASS** |
 
 ---
@@ -73,7 +71,7 @@ Tests skipped by the test harness represent documented microarchitectural design
 
 ### riscv-arch-test (v2.7.4)
 
-Official `riscv-arch-test` v2.7.4 (reference signatures from the upstream suite), run on the RTL in simulation. Run with `./build.sh arch` (or `make arch`) from the core directory; see `arch-test/README.md`. Suites run: I, M, C.
+Official `riscv-arch-test` v2.7.4 (reference signatures from the upstream suite), run on the RTL in simulation. Suites run: I, M, C.
 
 | Suite | Executed | Passed | Failed | Skipped |
 | :--- | :---: | :---: | :---: | :---: |
@@ -105,6 +103,25 @@ All performance numbers reported below represent **measured execution values** e
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **CoreMark 1.0** | 10 iterations (`seed: 0xe9f5`) | 4,068,081 | 3,174,896 | 1.281 | **2.45 CoreMark/MHz** (CRC: `0xfcaf`) | **PASS** |
 | **Dhrystone 2.1** | 1,000 runs | 582,021 | 490,007 | 1.188 | **0.9778 DMIPS/MHz** (48.894 DMIPS) | **PASS** |
+
+### Measured on FPGA (Digilent Arty A7-100T @ 50 MHz)
+
+| Benchmark | Score | Detail |
+| :--- | :---: | :--- |
+| **CoreMark 1.0** (10 iterations) | **2.45 CoreMark/MHz** | 122.90 CoreMark, 4,068,081 cycles, CRC validated |
+| **Dhrystone 2.1** (1,000 runs) | **0.977 DMIPS/MHz** | 48.894 DMIPS, 85,907 Dhrystones/sec |
+
+### Simulation (cycle-accurate Verilator, 50 MHz equivalent)
+
+| Metric | CoreMark 1.0 | Dhrystone 2.1 |
+| :--- | :---: | :---: |
+| Total cycles | 4,068,081 | 582,021 |
+| Cycles per iteration / run | 406,808 | 582 |
+| Execution time | 81.36 ms | 11.64 us per run |
+| Rate | 122.9 iterations/sec | 85,907 Dhrystones/sec |
+| Score per MHz | 2.45 CoreMark/MHz | 0.9778 DMIPS/MHz |
+| Total score | 122.50 CoreMark | 48.894 DMIPS |
+| Validation | PASS (seedcrc `0xe9f5`, final `0xfcaf`) | PASS |
 
 ### 2. Workload Scope & Repertoire Disclosures
 
@@ -164,9 +181,4 @@ Negative controls confirm that the test harnesses detect bugs and faults rather 
 
 ## 8. Reproducibility
 
-All verification data recorded in this document is deterministically reproducible from git commit HEAD using the automated test harness:
-
-```bash
-./run_tests.sh
-```
-Every figure above is produced by the regression scripts in this repository; failing or skipped tests are reported as such.
+The regression targets in section 2 are reproducible from git commit HEAD with the automated test harness. The benchmark, `riscv-tests` and `riscv-arch-test` figures are recorded results from earlier runs; their runners are no longer part of this repository.

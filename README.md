@@ -12,9 +12,7 @@
 
 </div>
 
----
-
-**QDSP** ("primordial sound / vibration") is a synthesizable SystemVerilog DSP-class 32-bit RISC-V processor core designed for baseband, radar, and signal processing workloads. Unlike general-purpose cores, QDSP features dedicated in-pipeline saturating arithmetic and packed SIMD instructions within the custom-0 (`0x0B`) opcode space, executing directly in the datapath without peripheral bus overhead.
+A compact **RV32IM + Custom-0 DSP** core written in SystemVerilog. **QDSP** ("primordial sound / vibration") is a DSP-class 32-bit RISC-V processor for baseband, radar, and signal processing workloads, with dedicated in-pipeline saturating arithmetic and packed SIMD instructions in the custom-0 (`0x0B`) opcode space executing directly in the datapath.
 
 ---
 
@@ -29,7 +27,6 @@
 | **Memory Map** | 32 KB IMEM (`0x0000_0000`), 32 KB DRAM (`0x8000_0000`), Tohost (`0x2000_0000`) |
 | **Debug** | RISC-V Abstract Command Debug Port (`-DRISCV_DEBUG`) |
 | **Formal** | RISC-V Formal Interface (`-DRISCV_FORMAL`) |
-| **Simulator** | Verilator 5.0+ |
 | **Target FPGA** | Digilent Arty A7-100T (`xc7a100tcsg324-1`) |
 
 ---
@@ -50,40 +47,22 @@
 
 Synthesized and implemented with **AMD Vivado** targeting the **Digilent Arty A7-100T** FPGA (`xc7a100tcsg324-1`).
 
-| Component / Target | Slice LUTs | Logic LUTs | Memory LUTs | Registers (FF) | DSP48E1 | Block RAM | LUT Utilization |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **QDSP Core (OOC)** | **2,785** | 2,737 | 48 | **403** | **19** | **0** | **4.4%** |
-
-- **Target Device**: Digilent Arty A7-100T (`xc7a100tcsg324-1`)
-- **Slice LUTs**: 2,785 (2,737 Logic, 48 Memory / LUTRAM) — 4.4% utilization (out of 63,400)
-- **Flip-Flops (Registers)**: 403
-- **DSP Slices (DSP48E1)**: 19
-- **Block RAM**: 0 BRAM
+| Configuration | LUTs | BRAM | DSP |
+| :--- | :---: | :---: | :---: |
+| **QDSP Core** (OOC) | 2,785 | 0 | 19 |
 
 ---
 
 ## Benchmark Metrics
 
-Measured in cycle-accurate Verilator simulation and bare-metal execution on physical FPGA silicon targeting the **Digilent Arty A7-100T** (`xc7a100tcsg324-1`).
+Measured on FPGA **Arty A7-100T**.
 
-| Benchmark | Simulation (Verilator) | FPGA (Arty A7-100T @ 50 MHz) |
-| :--- | :--- | :--- |
-| **CoreMark 1.0** (10 iterations) | **2.45 CoreMark/MHz** (406,808 cycles/iter, CRC Validated) | **2.45 CoreMark/MHz** (122.90 CoreMark, 4,068,081 cycles, CRC Validated) |
-| **Dhrystone 2.1** (1,000 runs) | **0.98 DMIPS/MHz** (582 cycles/run, 85,907 Dhrystones/sec @ 50 MHz) | **0.977 DMIPS/MHz** (48.894 DMIPS, 85,907 Dhrystones/sec @ 50 MHz) |
+| Benchmark | FPGA (Arty A7-100T @ 50 MHz) |
+| :--- | :--- |
+| **CoreMark 1.0** (10 iter) | **2.45 CoreMark/MHz** |
+| **Dhrystone 2.1** (1,000 runs) | **0.977 DMIPS/MHz** |
 
-```bash
-# Run CoreMark simulation
-cd coremark && ./run_coremark_10.sh
-
-# Run Dhrystone simulation
-cd dhrystone && ./run_dhrystone.sh
-
-# Build & run benchmarks on physical Arty A7-100T FPGA
-cd coremark && ./run_coremark_arty.sh
-cd dhrystone && ./run_dhrystone_arty.sh
-```
-
-Detailed results, compiler flags, and methodology: **[benchmarks.md](benchmarks.md)**
+Detailed results: **[tests.md](tests.md)**
 
 ---
 
@@ -93,52 +72,62 @@ Detailed results, compiler flags, and methodology: **[benchmarks.md](benchmarks.
 | :--- | :--- | :--- |
 | **Verilator** | 5.0 or later | Cycle-accurate C++ simulation model |
 | **Python** | 3.10 or later | Test assembly & smoke hex generation |
-| **RISC-V GCC** | `riscv64-unknown-elf-*` or `riscv-none-elf-*` | Bare-metal benchmark & ISA test compilation |
+| **RISC-V GCC** | `riscv64-unknown-elf-*` or `riscv-none-elf-*` | Compiling the smoke and debug test programs |
 | **Vivado (Optional)** | 2023.2 or later | FPGA synthesis & implementation on Arty A7-100T |
 
 ---
 
 ## Build & Test
 
-The top-level `Makefile` provides standardized targets:
+A single top-level **Makefile** covers the most common workflows; the underlying scripts can also be run directly.
+
+### Makefile targets
 
 ```bash
-make              # Compile RTL & run Verilator DSP smoke test
-make test         # Run complete regression suite (run_tests.sh)
-make isa          # Run official riscv-tests (rv32ui, rv32um, rv32mi)
-make debug        # Run RISC-V Debug Module test suite
-make rvfi         # Run RVFI formal retirement trace verification
-make acs          # Run Add-Compare-Select (ACS) directed verification test
-make bench        # Run CoreMark & Dhrystone benchmarks
-make clean        # Clean build and simulation artifacts
-make help         # Print target summary
+make              # compile RTL + run self-checking DSP smoke test
+make test         # full regression suite (run_tests.sh)
+make debug        # RISC-V Debug Module verification
+make rvfi         # RVFI retirement trace verification
+make formal       # riscv-formal proofs
+make clean        # remove simulation and build artifacts
+make help         # list all targets
 ```
 
-Verification matrix and test status details: **[tests.md](tests.md)**
+### Scripts
+
+```bash
+./build.sh        # DSP smoke test
+./run_debug.sh    # debug module run-control tests
+./run_rvfi.sh     # RVFI trace self-check
+./run_tests.sh    # full regression checked against tests/expected.txt
+```
+
+For in depth results and per-test details: **[tests.md](tests.md)**.
 
 ---
 
-## Repository Structure
+## Repository Layout
 
 ```text
-qdsp/
-├── rtl/                        # Synthesizable SystemVerilog RTL (untouched)
-│   ├── qdsp_core.sv           # DSP-class core with custom-0 opcode execution
-│   └── qdsp_soc.sv            # Unified SoC wrapper with IMEM/DRAM/tohost
-├── shared/three_sipp_esr/rtl/         # Shared Three-SIPP-ESR sub-modules (untouched)
-├── tb/                         # Testbenches (Verilator-compatible)
-├── coremark/                   # Bare-metal CoreMark 1.0 suite
-├── dhrystone/                  # Bare-metal Dhrystone 2.1 suite
-├── programs/                   # Smoke and ACS directed test programs
-├── third_party/riscv-tests/    # Official riscv-tests compliance suite
-├── Makefile                    # Standardized top-level Makefile
-├── benchmarks.md               # Benchmark metrics documentation
-├── tests.md                    # Verification matrix documentation
-└── README.md                   # Core documentation
+QDSP/
+├── Makefile                    top-level build & test entry point
+├── build.sh                    DSP smoke build & run
+├── run_debug.sh / run_rvfi.sh  debug and RVFI verification
+├── run_tests.sh                regression runner (checks tests/expected.txt)
+├── tests.md                    verification & test report
+├── rtl/
+│   ├── qdsp_core.sv            DSP-class core with custom-0 opcode execution
+│   └── qdsp_soc.sv             SoC wrapper with IMEM/DRAM/tohost
+├── shared/three_sipp_esr/rtl/  shared leaf cells (ALU, MulDiv, RegFile, ...)
+├── tb/                         testbenches (smoke, debug, RVFI)
+├── tests/                      regression baseline (expected.txt)
+├── programs/                   smoke test program
+├── formal/                     riscv-formal wrapper and scripts
+└── docs/                       design notes
 ```
 
 ---
 
 ## License
 
-QDSP is licensed under the **MIT License**. See [LICENSE](LICENSE) for details.
+Released under the [MIT License](LICENSE) — free for commercial, research, and academic use.
