@@ -31,6 +31,7 @@ The core repository includes an automated regression harness (`./run_tests.sh`) 
 | Test Target / Script | Testing Requirement | What It Tests | Observed Result / Values | Exit Code | Status |
 | :--- | :--- | :--- | :--- | :---: | :---: |
 | `build.sh` | **Core RTL Bring-Up & Smoke Assembly** | Executes bring-up program exercising ALU, control flow, register file access, memory transactions, and trap handling. | 1 PASS line(s) | `0` | **PASS** |
+| `run_acs.sh` | **Viterbi ACS Directed Test** | Custom add-compare-select instruction exercised by a directed program on the QDSP core. | 1 PASS line(s) | `0` | **PASS** |
 | `run_debug.sh` | **RISC-V Debug Module Run-Control** | In-system debug: halt, abstract GPR read/write, memory access, resume, plus negative error handling. | 2 PASS line(s), 2 negative-control FAIL line(s) caught | `0` | **PASS** |
 | `run_rvfi.sh` | **Formal Interface Monitor** | Step-by-step validation of architectural retirement state conforming to the RVFI specification. | 1 PASS line(s) | `0` | **PASS** |
 
