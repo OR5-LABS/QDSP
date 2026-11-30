@@ -5,7 +5,7 @@
 SHELL := /usr/bin/env bash
 PYTHON ?= python3
 
-.PHONY: formal all sim test debug rvfi clean help
+.PHONY: acs formal all sim test debug rvfi clean help
 
 all: sim
 
@@ -21,6 +21,9 @@ debug:
 rvfi:
 	./run_rvfi.sh
 
+acs:
+	./run_acs.sh
+
 clean:
 	rm -rf sim obj_dir programs/build build/test-logs
 
@@ -31,6 +34,7 @@ help:
 	@echo "  make test       - Run full regression suite (run_tests.sh)"
 	@echo "  make debug      - Run RISC-V Debug Module verification suite"
 	@echo "  make rvfi       - Run RISC-V Formal Interface trace verification"
+	@echo "  make acs        - Run ACS (Add-Compare-Select) directed test"
 	@echo "  make clean      - Clean all build and simulation artifacts"
 
 formal:

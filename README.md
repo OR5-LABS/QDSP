@@ -88,6 +88,7 @@ make              # compile RTL + run self-checking DSP smoke test
 make test         # full regression suite (run_tests.sh)
 make debug        # RISC-V Debug Module verification
 make rvfi         # RVFI retirement trace verification
+make acs          # Viterbi ACS (add-compare-select) directed test
 make formal       # riscv-formal proofs
 make clean        # remove simulation and build artifacts
 make help         # list all targets
@@ -98,6 +99,7 @@ make help         # list all targets
 ```bash
 ./build.sh        # DSP smoke test
 ./run_debug.sh    # debug module run-control tests
+./run_acs.sh      # Viterbi ACS directed test
 ./run_rvfi.sh     # RVFI trace self-check
 ./run_tests.sh    # full regression checked against tests/expected.txt
 ```
