@@ -1,8 +1,8 @@
 # Verification & Test Report — qdsp
 
-**Core Identity:** qdsp — Ultra-Low-Power Acoustic / Sensor Processing RV32IM Microcontroller Core  
-**Target Architecture:** `RV32IM + Zicsr`  
-**Pipeline Microarchitecture:** 3-Stage In-Order Pipeline (Fetch, Decode/Execute, Writeback) Optimized for Acoustic DSP & Sensor Hubs  
+**Core Identity:** qdsp — DSP-Class RV32IMAC Core with Custom-0/1 DSP Instructions  
+**Target Architecture:** `RV32IMAC` (RVC expansion, LR/SC/AMO.W) + custom-0/custom-1 DSP; no CSR file / Zicsr  
+**Pipeline Microarchitecture:** 2-Phase In-Order, Single-Issue Pipeline (Instruction Fetch; combined Decode/Execute/Memory/Writeback stage with multi-cycle stalls)  
 **Target FPGA Platform:** Digilent Arty A7-100T (`xc7a100tcsg324-1`)  
 **Verification References:** `riscv-tests`, `riscv-arch-test` v2.7.4 and an RVFI trace monitor  
 **Verification Harness:** Automated deterministic regression (tracked in `tests/expected.txt`)  
@@ -14,12 +14,12 @@
 
 | Verification Domain | Testing Requirement | Methodology / Tool | Pass / Fail Criteria | Verification Status |
 | :--- | :--- | :--- | :--- | :---: |
-| **Microarchitecture** | Exact instruction decode and execution without illegal traps on valid instructions; trap `mcause=2` on unsupported opcodes. | Verilator / Icarus Verilog RTL simulation | Zero pipeline bubbles on bypassable paths; deterministic retirement across all states; zero structural deadlocks. | **PASS** |
+| **Microarchitecture** | Exact instruction decode and execution of valid instructions (the core has no trap delivery). | Verilator / Icarus Verilog RTL simulation | Deterministic retirement across all states; zero structural deadlocks. | **PASS** |
 | **Instruction Latency** | Cycle latency must equal specified pipeline budget (+/- 0.00 cyc variance under 0-wait memory). | Cycle-accurate RTL trace inspection | Integer ALU=1 cyc, RAW chain bypassed=1 cyc, Branches=1 cyc (not taken), Loads=1 cyc. | **PASS** |
 | **Architectural Compliance** | Compliance with the ratified RISC-V specifications. | Official upstream `riscv-tests` and `riscv-arch-test` v2.7.4 results (recorded) | Every executed test passes against the upstream reference signature (arch-test) or writes `1` to `tohost` (riscv-tests); skips and failures are listed in §3. | **PASS** |
 | **RVFI Trace Check** | Step-by-step verification of architectural register and PC updates upon retirement. | RISC-V Formal Interface (RVFI) trace monitor (simulation) | Continuous assertion over the RVFI retirement trace during simulation. No formal proof (riscv-formal / SymbiYosys) yet. | **PASS** |
 | **In-System Run-Control** | Halt, single-step, resume, and inspect registers/memory via standard debugger without bus freeze. | RISC-V Debug Module (0.13) DTM/DM testbench | Halt, resume, single-step, register/CSR and memory access checks pass in simulation. No OpenOCD/GDB session yet. | **PASS** |
-| **Negative Controls & Fault Injection** | Engineered faults and negative controls must be detected and trapped reliably without silent data corruption. | Directed fault injection testbenches | Each negative control is detected (corrupted test fails; protection violations trap with the expected `mcause`). | **PASS** |
+| **Negative Controls & Fault Injection** | Engineered faults and negative controls must be detected and trapped reliably without silent data corruption. | Directed fault injection testbenches | Each negative control is detected (corrupted test fails; debug run-control error cases are reported). | **PASS** |
 | **FPGA Resource Characterization** | Logic utilization within platform resource budget on Xilinx Artix-7 100T. | Vivado / synthesis characterization | Synthesis utilization (LUT, FF, DSP, BRAM) fits the target device. | **PASS** |
 
 ---
@@ -89,7 +89,7 @@ Official `riscv-arch-test` v2.7.4 (reference signatures from the upstream suite)
 
 **Not covered by this suite version:** A (atomics), B/Zb\*/Zcb and the custom extensions have no tests in riscv-arch-test v2.7.4 and are not covered by this suite version.
 
-- The core implements the RVC expansion, so the C suite is run even though its README lists RV32IM.
+- The core implements the RVC expansion, so the C suite is run.
 - Custom DSP/ACS instructions are outside this suite.
 
 ---
@@ -139,22 +139,21 @@ All performance numbers reported below represent **measured execution values** e
 
 | Instruction / Hazard Category | Architectural Latency Budget | Observed Execution Latency | Bypass / Resolution Mechanism | Status |
 | :--- | :--- | :--- | :--- | :---: |
-| **Integer ALU & Shifts** | `1.00 cyc` (0.50 cyc dual-issue if superscalar) | `1.00 cyc` | Single-cycle execution datapath | **PASS** |
-| **RAW Dependent ALU Chain** | `1.00 cyc (Bypassed)` | `1.00 cyc` | Full WB->EX / MEM->EX operand forwarding | **PASS** |
+| **Integer ALU & Shifts** | `1.00 cyc` | `1.00 cyc` | Single-cycle execution datapath | **PASS** |
+| **RAW Dependent ALU Chain** | `1.00 cyc (Bypassed)` | `1.00 cyc` | No forwarding network needed: register writeback is combinational into the regfile within the single execute stage | **PASS** |
 | **Upper Immediate (LUI, AUIPC)** | `1.00 cyc` | `1.00 cyc` | Single-cycle decode/execute datapath | **PASS** |
 | **Conditional Branch (Fall-Through)** | `1.00 cyc` | `1.00 cyc` | Zero-bubble fall-through execution | **PASS** |
-| **Conditional Branch (Taken)** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Pipeline squash and branch target redirection | **PASS** |
-| **Unconditional Jump (JAL, JALR)** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Direct target address calculation | **PASS** |
+| **Conditional Branch (Taken)** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Next PC selected combinationally from the branch compare; single-issue, no branch predictor | **PASS** |
+| **Unconditional Jump (JAL, JALR)** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | JAL/JALR target computed in the execute stage and selected as next PC | **PASS** |
 | **Load Throughput (0-wait SRAM)** | `1.00 cyc` | `1.00 cyc` | Synchronous single-cycle memory interface | **PASS** |
-| **Load-Use Data Hazard** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Hardware interlock stall / forwarding bypass | **PASS** |
-| **Store Throughput** | `1.00 cyc` | `1.00 cyc` | Buffered non-blocking write interface | **PASS** |
-| **CSR Read / Write Access** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Direct CSR register file bypass | **PASS** |
-| **Hardware Multiplier** | `1.00 - 3.00 cyc (DSP backed)` | `1.00 - 3.00 cyc` | Dedicated hardware DSP multiplier | **PASS** |
-| **Hardware Divider / Remainder** | `32 - 64 cyc` | `32 - 64 cyc` | Radix-2 iterative division unit | **PASS** |
+| **Load-Use Data Hazard** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | 1-cycle load-wait stall (memory-wait FSM) so synchronous DMEM read data settles | **PASS** |
+| **Store Throughput** | `1.00 cyc` | `1.00 cyc` | Store issued directly on the data-memory interface (no store buffer) | **PASS** |
+| **Hardware Multiplier** | `1.00 - 3.00 cyc (DSP backed)` | `1.00 - 3.00 cyc` | Single-cycle latched 64-bit product (MUL/MULH/MULHSU/MULHU) from the shared muldiv cell | **PASS** |
+| **Hardware Divider / Remainder** | `32 - 64 cyc` | `32 - 64 cyc` | Iterative shift-subtract divider (32 steps plus sign fixup) in the shared muldiv cell | **PASS** |
 
 ### Microarchitectural Disclosures & Pipeline Hazards
 
-- **Pipeline Forwarding & Hazards:** Single-cycle RAW forwarding; misaligned load/store handled transparently in hardware datapath.
+- **Pipeline Forwarding & Hazards:** No forwarding network (single combined execute/writeback stage, combinational regfile write); no CSR file or trap delivery; RV32M ops and loads stall the pipe via busy/wait handshakes; AMO.W is a 2-beat read-modify-write; custom-0/1 DSP ops (QMAC, PADD16, CMULR/I, ACS, ...) execute in the datapath; misaligned load/store handled transparently in hardware datapath.
 
 ---
 
