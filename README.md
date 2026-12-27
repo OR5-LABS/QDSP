@@ -12,7 +12,7 @@
 
 </div>
 
-A compact **RV32IM + Custom-0 DSP** core written in SystemVerilog. **QDSP** ("primordial sound / vibration") is a DSP-class 32-bit RISC-V processor for baseband, radar, and signal processing workloads, with dedicated in-pipeline saturating arithmetic and packed SIMD instructions in the custom-0 (`0x0B`) opcode space executing directly in the datapath.
+A compact 32-bit RISC-V core for baseband, radar and signal processing, with saturating arithmetic and packed SIMD instructions in the datapath.
 
 ---
 
@@ -33,19 +33,17 @@ A compact **RV32IM + Custom-0 DSP** core written in SystemVerilog. **QDSP** ("pr
 
 ## Features
 
-- **In-Pipeline DSP Instruction Extensions**:
-  - `QMAC`: Saturating fixed-point multiply-accumulate ($acc \leftarrow acc + rs1 \times rs2$) clamped to `INT32`.
-  - `PADD16`: Packed dual-16-bit SIMD signed addition with per-lane `INT16` saturation.
-  - `QRDACC` / `QSETACC` / `QCLR` / `QRDSAT`: Architectural accumulator read, write, clear, and saturation flag monitoring.
-- **Hardware Misaligned Memory Support**: Misaligned loads and stores complete automatically in hardware across two aligned bus beats without requiring software trap emulation.
-- **Streamlined Embedded Architecture**: No CSRs or trap vectors, eliminating exception latency and branch flush penalties in deterministic DSP inner loops.
-- **Integrated RVFI & Debug**: Built-in RISC-V Formal Interface verification port and abstract register/memory debug module.
+- **`QMAC`:** saturating fixed-point multiply-accumulate ($acc \leftarrow acc + rs1 \times rs2$), clamped to `INT32`
+- **`PADD16`:** two signed 16-bit additions, each saturated to `INT16`
+- **`QRDACC`, `QSETACC`, `QCLR`, `QRDSAT`:** read, write and clear the accumulator, read the saturation flag
+- **Misaligned loads and stores** complete in hardware as two memory accesses, without a trap
+- **No CSRs or trap vectors**
 
 ---
 
 ## Resource Utilization
 
-Synthesized and implemented with **AMD Vivado** targeting the **Digilent Arty A7-100T** FPGA (`xc7a100tcsg324-1`).
+Synthesized and implemented with **AMD Vivado** for the `xc7a100tcsg324-1`.
 
 | Configuration | LUTs | BRAM | DSP |
 | :--- | :---: | :---: | :---: |
@@ -57,7 +55,7 @@ Synthesized and implemented with **AMD Vivado** targeting the **Digilent Arty A7
 
 Measured on FPGA **Arty A7-100T**.
 
-| Benchmark | FPGA (Arty A7-100T @ 50 MHz) |
+| Benchmark | At 50 MHz |
 | :--- | :--- |
 | **CoreMark 1.0** (10 iter) | **2.45 CoreMark/MHz** |
 | **Dhrystone 2.1** (1,000 runs) | **0.977 DMIPS/MHz** |
@@ -73,28 +71,11 @@ Detailed results: **[tests.md](tests.md)**
 | **Verilator** | 5.0 or later | Cycle-accurate C++ simulation model |
 | **Python** | 3.10 or later | Test assembly & smoke hex generation |
 | **RISC-V GCC** | `riscv64-unknown-elf-*` or `riscv-none-elf-*` | Compiling the smoke and debug test programs |
-| **Vivado (Optional)** | 2023.2 or later | FPGA synthesis & implementation on Arty A7-100T |
+| **Vivado (Optional)** | 2023.2 or later | FPGA builds |
 
 ---
 
 ## Build & Test
-
-A single top-level **Makefile** covers the most common workflows; the underlying scripts can also be run directly.
-
-### Makefile targets
-
-```bash
-make              # compile RTL + run self-checking DSP smoke test
-make test         # full regression suite (run_tests.sh)
-make debug        # RISC-V Debug Module verification
-make rvfi         # RVFI retirement trace verification
-make acs          # Viterbi ACS (add-compare-select) directed test
-make formal       # riscv-formal proofs
-make clean        # remove simulation and build artifacts
-make help         # list all targets
-```
-
-### Scripts
 
 ```bash
 ./build.sh        # DSP smoke test
@@ -104,7 +85,7 @@ make help         # list all targets
 ./run_tests.sh    # full regression checked against tests/expected.txt
 ```
 
-For in depth results and per-test details: **[tests.md](tests.md)**.
+`make` runs the smoke test; `make help` lists the shortcuts for the other scripts.
 
 ---
 
@@ -112,11 +93,6 @@ For in depth results and per-test details: **[tests.md](tests.md)**.
 
 ```text
 QDSP/
-├── Makefile                    top-level build & test entry point
-├── build.sh                    DSP smoke build & run
-├── run_debug.sh / run_rvfi.sh  debug and RVFI verification
-├── run_tests.sh                regression runner (checks tests/expected.txt)
-├── tests.md                    verification & test report
 ├── rtl/
 │   ├── qdsp_core.sv            DSP-class core with custom-0 opcode execution
 │   └── qdsp_soc.sv             SoC wrapper with IMEM/DRAM/tohost
@@ -124,7 +100,6 @@ QDSP/
 ├── tb/                         testbenches (smoke, debug, RVFI)
 ├── tests/                      regression baseline (expected.txt)
 ├── programs/                   smoke test program
-├── formal/                     riscv-formal wrapper and scripts
 └── docs/                       design notes
 ```
 
