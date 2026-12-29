@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mkconfig.py <riscv-arch-test checkout> <out dir> <gcc prefix> <sail_riscv_sim> [0|1 interrupts, default 1]
 
-Describes SS2W to the RISC-V Architectural Certification Tests. It starts from the
+Describes QDSP to the RISC-V Architectural Certification Tests. It starts from the
 checkout's own Hazard3 description (same memory map and test devices as verif/tb/vtop.cpp)
 and changes what differs, so this file is the list of our architectural choices.
 """
@@ -9,13 +9,13 @@ import json, os, re, sys, yaml
 act, out, gcc, sail = sys.argv[1:5]
 irq = len(sys.argv) < 6 or sys.argv[5] == "1"     # 0: the core built with IRQ_EN=0
 src = f"{act}/config/cores/hazard3/hazard3-rv32imacb-u-pmp"
-name = "ss2w" if irq else "ss2w-noirq"
+name = "qdsp" if irq else "qdsp-noirq"
 os.makedirs(out, exist_ok=True)
 
 # ---- UDB description ---------------------------------------------------------------
 d = yaml.safe_load(open(f"{src}/hazard3-rv32imacb-u-pmp.yaml"))
 d["name"] = name
-d["description"] = "SS2W: dual-issue RV32IMAC, machine mode only, " + ("timer, software and external interrupt" if irq else "no interrupt inputs (IRQ_EN=0)")
+d["description"] = "QDSP: RV32IMAC with DSP instructions (these have no tests here), machine mode only, " + ("timer, software and external interrupt" if irq else "no interrupt inputs (IRQ_EN=0)")
 # RV32IMAC_Zicsr_Zifencei_Zicntr
 keep = {"I", "M", "Zmmul", "A", "Zaamo", "Zalrsc", "C", "Zca", "Zicsr", "Zifencei", "Zicntr", "Sm"}
 ext = [e for e in d["implemented_extensions"] if e["name"] in keep]
@@ -24,6 +24,7 @@ p = d["params"]
 for k in p:
     if k.startswith("REPORT_"): p[k] = True          # mtval is written for these traps
 hpm = [3 <= i <= 6 for i in range(32)]
+p["NON_STANDARD_EXTENSION_IMPLEMENTED"] = True      # misa.X
 p.update({
     "MTVAL_WIDTH": 32,
     "REPORT_VA_IN_MTVAL_ON_BREAKPOINT": True,

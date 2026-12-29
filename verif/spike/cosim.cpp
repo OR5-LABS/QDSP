@@ -99,8 +99,9 @@ int main(int ac, char **av) {
         evalnow = false; afterirq = true; idle = 0; }
     }
     // memory at the end; instructions still in the pipeline may have stored already
+    auto last = memc;                             // as it is now; the accesses under way show up in the next clocks
     for (int i = 0; i < 4; i++) { t.clk = 1; t.eval(); t.clk = 0; t.eval(); if (t.wv) ds.push_back({t.wa & (MEMB - 1) & ~3u, 0, 0}); }
-    for (u32 a = 0; a < MEMB; a += 4) if (memc[a / 4] != r.word(a)) { bool p = false; for (auto &x : ds) p |= x.a == a; if (!p) { printf("DIFFERENCE seed %d: memory %05x core %08x reference %08x\n", s, a, (u32)memc[a / 4], r.word(a)); return 1; } }
+    for (u32 a = 0; a < MEMB; a += 4) if (last[a / 4] != r.word(a)) { bool p = false; for (auto &x : ds) p |= x.a == a; if (!p) { printf("DIFFERENCE seed %d: memory %05x core %08x reference %08x\n", s, a, (u32)last[a / 4], r.word(a)); return 1; } }
   }
   printf("OK seeds %d..%d: %lu instructions equal to the reference, %lu DSP instructions, %lu loop jumps, %lu traps, %lu interrupts, %lu cycles\n", s0, s0 + cnt - 1, tot, dsps, loops, traps, irqs, cyc);
   for (auto &x : seen) printf("  %s: %lu\n", x.first.c_str(), x.second); for (auto &x : ok) printf("  accepted: %s: %lu\n", x.first.c_str(), x.second);

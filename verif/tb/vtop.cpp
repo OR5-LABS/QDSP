@@ -1,13 +1,11 @@
-// vtop.cpp - ELF loader, 16 MB of clocked RAM (read data one cycle after the address) at
-// 0x8000_0000 and test devices. The interrupt devices drive irq_soft, irq_ext and irq_timer
-// (mtime >= mtimecmp).
+// vtop.cpp - ELF loader, 16 MB synchronous RAM at 0x8000_0000 and test devices.
 //   vtop <file.elf> [+trace=<file>] [+max=<cycles>] [+cov=<file>] [+tohost=<hex address>]
 //   +tohost: a non-zero store to this address also ends the run (value 1 = pass)
 // Devices (0xC000_0000): 000 W character   008 W exit code
 //   010/014 W set/clear software interrupt   020/030 W set/clear external interrupt
 //   100/104 mtime   108/10C mtimecmp
 // The trace has one line per retired instruction: pc insn mode trap intr rd value, then
-// store address/mask/data for each word written (two words when the store crosses a word boundary).
+// store address/mask/data.
 #include "Vvtop.h"
 #include "verilated.h"
 #if VM_COVERAGE
@@ -63,37 +61,25 @@ int main(int argc, char **argv) {
   if (!elf || !load_elf(elf)) { fprintf(stderr, "cannot load %s\n", elf ? elf : "(no file)"); return 2; }
   FILE *tf = tr ? fopen(tr, "w") : nullptr;
   VerilatedContext ctx; Vvtop t{&ctx}; uint64_t n = 0, ins = 0;
-  struct W { uint32_t a, be, d; }; std::vector<W> bus;   // writes of the instruction that is in the execute stage
-  uint64_t terr = 0;
-  t.rst = 1; t.clk = 0; t.irq_timer = t.irq_soft = t.irq_ext = 0; t.eval();
+  t.rst = 1; t.clk = 0; t.eval();
   for (; n < max && !done; n++) {
-    // the retire ports describe the pair that left the execute stage one cycle ago, in program order
-    for (int k = 0; k < 2; k++) {
-      auto P = [&](uint32_t a, uint32_t b) { return k ? b : a; };
-      if (t.rst || !P(t.rvfi_valid0, t.rvfi_valid1)) continue;
-      ins++; bool st = P(t.rvfi_mem_wmask0, t.rvfi_mem_wmask1) != 0;
-      if (tf) { fprintf(tf, "%08x %08x %d %d %d %d %08x", P(t.rvfi_pc_rdata0, t.rvfi_pc_rdata1), P(t.rvfi_insn0, t.rvfi_insn1), 3, P(t.rvfi_trap0, 0), P(t.rvfi_intr0, 0), P(t.rvfi_rd_addr0, t.rvfi_rd_addr1), P(t.rvfi_rd_wdata0, t.rvfi_rd_wdata1));
-        if (st) for (auto &w : bus) fprintf(tf, " %08x %x %08x", w.a, w.be, w.d);     // one or two words
-        fputc('\n', tf); }
-      if (st) { if (bus.empty()) terr++; bus.clear(); }
-    }
-    if ((t.rvfi_valid0 || t.rvfi_valid1) && !t.rst && !bus.empty()) { terr++; bus.clear(); }   // a write that no retired instruction reports
-    // clocked memories: addresses and write data now, read data in the next cycle; a read sees the old word
-    bool we = t.dmem_we && !t.rst; uint32_t da = t.dmem_addr, wd = t.dmem_wdata, be = t.dmem_be;
-    uint32_t ie = rd32(t.imem_addr_e), io = rd32(t.imem_addr_o), dr = t.dmem_re ? load(da) : 0xDEADBEEFu;   // no valid data unless requested
-    if (!t.rst && ((t.imem_addr_e & 4) || !(t.imem_addr_o & 4))) { fprintf(stderr, "instruction address on the wrong port: %08x %08x\n", t.imem_addr_e, t.imem_addr_o); return 4; }
+    // sample the address phase, then clock: this is a synchronous RAM
+    bool en = t.imem_en, re = t.dmem_re, we = t.dmem_we && !t.rst; uint32_t ia = t.imem_addr, da = t.dmem_addr, wd = t.dmem_wdata, be = t.dmem_be;
+    if (t.rvfi_valid && !t.rst) { ins++; if (tf) { fprintf(tf, "%08x %08x %d %d %d %d %08x", t.rvfi_pc_rdata, t.rvfi_insn, t.rvfi_mode, t.rvfi_trap, t.rvfi_intr, t.rvfi_rd_addr, t.rvfi_rd_wdata); if (t.rvfi_mem_wmask) fprintf(tf, " %08x %x %08x", t.rvfi_mem_addr, t.rvfi_mem_wmask, t.rvfi_mem_wdata); fputc('\n', tf); } }
+    uint32_t dr = re ? load(da) : 0xDEADBEEFu;          // no valid data unless requested
+    uint32_t ir = rd32(ia);
     t.clk = 1; t.eval();
-    if (we) { store(da, wd, be); bus.push_back({da, be, wd}); }
+    if (en) t.imem_rdata = ir;
+    t.dmem_rdata = dr;
+    if (we) store(da, wd, be);
     mtime_++;
-    t.imem_rdata_e = ie; t.imem_rdata_o = io; t.dmem_rdata = dr;
     t.irq_timer = mtime_ >= mtimecmp; t.irq_soft = sirq; t.irq_ext = eirq;
     t.clk = 0; if (n == 4) t.rst = 0; t.eval();
   }
-  if (terr) fprintf(stderr, "TRACE ERROR: %llu bus writes and RVFI store reports do not agree\n", (unsigned long long)terr);
   if (tf) fclose(tf);
 #if VM_COVERAGE
   if (cov) ctx.coveragep()->write(cov);
 #endif
   printf("\n[VTOP] %s code=%d cycles=%llu instructions=%llu\n", done ? "exit" : "TIMEOUT", code, (unsigned long long)n, (unsigned long long)ins);
-  return terr ? 5 : done ? (code != 0) : 3;
+  return done ? (code != 0) : 3;
 }

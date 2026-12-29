@@ -3,16 +3,14 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 source tests/sim_check.sh
-G=shared/three_sipp_esr/rtl
+R=.; . rtl/files.sh
 mkdir -p sim
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 
 echo "Building QDSP debug testbench (-DRISCV_DEBUG)..."
 ivl_build sim/tb_qdsp_debug -DRISCV_DEBUG -I "$G" -I rtl \
-  "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
-  "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
-  rtl/qdsp_core.sv tb/tb_qdsp_debug.sv
+  $QDSP_RTL tb/tb_qdsp_debug.sv
 
 echo "== QDSP debug: healthy build =="
 hlog=sim/tb_qdsp_debug.run.log
@@ -31,9 +29,7 @@ set -e
 echo ""
 echo "== QDSP debug: no bus activity while halted (AMO / misaligned store) =="
 ivl_build sim/tb_qdsp_debug_mem -DRISCV_DEBUG -I "$G" -I rtl \
-  "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
-  "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
-  rtl/qdsp_core.sv tb/tb_qdsp_debug_mem.sv
+  $QDSP_RTL tb/tb_qdsp_debug_mem.sv
 mlog=sim/tb_qdsp_debug_mem.run.log
 "$VVP" -n sim/tb_qdsp_debug_mem 2>&1 | tee "$mlog"
 vrc=${PIPESTATUS[0]}
