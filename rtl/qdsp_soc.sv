@@ -1,20 +1,7 @@
 // ============================================================================
-// qdsp_soc.sv — "QDSP" (primordial sound / vibration): a DSP-class core for
-// telecom 5G baseband and radar signal processing.
-//
-// QDSP is the OR5 family's DSP class. Unlike the other family tops, it does
-// NOT reuse three_sipp_esr_core — it instantiates its OWN distinct pipeline,
-// qdsp_core, which decodes and EXECUTES real in-pipeline DSP instructions in
-// the custom-0 (0x0B) opcode space:
-//   * QMAC   — saturating fixed-point multiply-accumulate into an architectural
-//              accumulator (acc += rs1*rs2, 64-bit sum clamped to INT32);
-//   * PADD16 — packed dual-16 SIMD signed add with per-lane INT16 saturation;
-//   * QRDACC / QSETACC / QCLR / QRDSAT — accumulator + sat-flag management.
-// These are the workhorse ops of FIR filters, correlators and matched filters
-// in 5G/radar front-ends, now living IN the datapath (no MMIO peripheral).
-//
-// Address map (family-consistent): IMEM @0 · tohost @0x2000_0000 · DRAM
-// @0x8000_0000. The DSP accumulator is architectural state inside qdsp_core.
+// qdsp_soc.sv - simulation SoC for QDSP: clocked memories, read data one cycle after the address.
+//   0x0000_0000 instruction memory (data port read-only)   0x8000_0000 data memory
+//   0x2000_0000 W: tohost    0x2000_0010 W: interrupt lines {external, software, timer}
 // ============================================================================
 `include "three_sipp_esr_pkg.sv"
 
@@ -37,62 +24,31 @@ module qdsp_soc
   output logic [4:0]        retire_rd,
   output logic [XLEN-1:0]   retire_rd_val
 );
+  localparam int IAW = $clog2(IMEM_WORDS), DAW = $clog2(DRAM_WORDS);
   logic [XLEN-1:0] imem [0:IMEM_WORDS-1];
   logic [XLEN-1:0] dram [0:DRAM_WORDS-1];
+  logic [XLEN-1:0] iaddr, irdata, daddr, dwdata, drdata;
+  logic            dre, dwe;
+  logic [3:0]      dbe;
+  logic [2:0]      irq;
 
-  logic [XLEN-1:0] imem_addr, imem_rdata;
-  logic [XLEN-1:0] dmem_addr, dmem_wdata, dmem_rdata;
-  logic            dmem_re, dmem_we;
-  logic [3:0]      dmem_be;
+  qdsp_core u_core (.clk, .rst, .irq_timer(irq[0]), .irq_soft(irq[1]), .irq_ext(irq[2]),
+    .imem_addr(iaddr), .imem_rdata(irdata),
+    .dmem_addr(daddr), .dmem_re(dre), .dmem_we(dwe), .dmem_be(dbe), .dmem_wdata(dwdata), .dmem_rdata(drdata),
+    .retire_valid, .retire_pc, .retire_instr, .retire_rd_we, .retire_rd, .retire_rd_val);
 
-  // ---- DSP-class core: OWN distinct pipeline (not three_sipp_esr_core) -------------
-  qdsp_core u_core (
-    .clk(clk), .rst(rst),
-    .imem_addr(imem_addr), .imem_rdata(imem_rdata),
-    .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),
-    .dmem_be(dmem_be), .dmem_wdata(dmem_wdata), .dmem_rdata(dmem_rdata),
-    .retire_valid(retire_valid), .retire_pc(retire_pc),
-    .retire_instr(retire_instr), .retire_rd_we(retire_rd_we),
-    .retire_rd(retire_rd), .retire_rd_val(retire_rd_val)
-  );
-
-  wire [$clog2(IMEM_WORDS)-1:0] imem_idx = imem_addr[$clog2(IMEM_WORDS)+1:2];
-  assign imem_rdata = imem[imem_idx];
-
-  // ---- memory decode -------------------------------------------------------
-  wire in_dram = (dmem_addr >= DRAM_BASE) && (dmem_addr < DRAM_BASE + DRAM_WORDS*4);
-  wire [$clog2(DRAM_WORDS)-1:0] dram_idx =
-        dmem_addr[$clog2(DRAM_WORDS)+1:2] - DRAM_BASE[$clog2(DRAM_WORDS)+1:2];
-  wire in_imem = (dmem_addr < IMEM_WORDS*4);
-  wire [$clog2(IMEM_WORDS)-1:0] imem_didx = dmem_addr[$clog2(IMEM_WORDS)+1:2];
-
-  assign dmem_rdata = in_dram ? dram[dram_idx]
-                    : in_imem ? imem[imem_didx] : 32'h0;
-
-  logic            tohost_we_r;
-  logic [XLEN-1:0] tohost_r;
-  assign tohost    = tohost_r;
-  assign tohost_we = tohost_we_r;
-
-  wire [XLEN-1:0] cur_word = dram[dram_idx];
-  wire [XLEN-1:0] merged_word = {
-    dmem_be[3] ? dmem_wdata[31:24] : cur_word[31:24],
-    dmem_be[2] ? dmem_wdata[23:16] : cur_word[23:16],
-    dmem_be[1] ? dmem_wdata[15:8]  : cur_word[15:8],
-    dmem_be[0] ? dmem_wdata[7:0]   : cur_word[7:0]
-  };
-
+  wire in_dram = (daddr >= DRAM_BASE) && (daddr < DRAM_BASE + DRAM_WORDS*4);
+  wire in_imem = (daddr < IMEM_WORDS*4);
   always_ff @(posedge clk) begin
-    tohost_we_r <= 1'b0;
-    if (rst) begin
-      // nothing
-    end else begin
-      if (dmem_we) begin
-        if (in_dram) dram[dram_idx] <= merged_word;
-        else if (dmem_addr == TOHOST_ADDR) begin
-          tohost_r <= dmem_wdata; tohost_we_r <= 1'b1;
-        end
-      end
+    irdata    <= imem[iaddr[IAW+1:2]];
+    drdata    <= in_dram ? dram[daddr[DAW+1:2]] : in_imem ? imem[daddr[IAW+1:2]] : 32'h0;
+    tohost_we <= 1'b0;
+    if (rst) irq <= 3'd0;
+    else if (dwe) begin
+      if (in_dram) begin
+        for (int i = 0; i < 4; i++) if (dbe[i]) dram[daddr[DAW+1:2]][8*i +: 8] <= dwdata[8*i +: 8];
+      end else if (daddr == TOHOST_ADDR) begin tohost <= dwdata; tohost_we <= 1'b1; end
+      else if (daddr == TOHOST_ADDR + 32'd16) irq <= dwdata[2:0];
     end
   end
 endmodule

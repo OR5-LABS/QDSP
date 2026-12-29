@@ -121,7 +121,7 @@ module three_sipp_esr_rvc (
                 if (nzimm16 == 10'h0) begin instr32 = 32'h0; decomp_illegal = 1'b1; end
                 else instr32 = {{2{nzimm16[9]}}, nzimm16, 5'd2, 3'b000, 5'd2, 7'b001_0011};
               end else begin
-                // rd == x0 with nzimm != 0 is a HINT and executes as lui x0, imm
+                // rd == x0 with nzimm != 0 is a HINT: executes as a NOP (lui x0, imm)
                 lui_nzimm = {instr16[12], instr16[6:2]};
                 if (lui_nzimm == 6'h0) begin instr32 = 32'h0; decomp_illegal = 1'b1; end
                 else instr32 = {{14{lui_nzimm[5]}}, lui_nzimm, rd_full, 7'b011_0111};
