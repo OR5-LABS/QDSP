@@ -62,7 +62,7 @@ B = [
  (D, "ACS tie goes to the second path", "lt = (s1[15:0] < s0[15:0]);", "(s1[15:0] < s0[15:0])", "(s1[15:0] <= s0[15:0])"),
  (D, "ACS: first sum above the limit", "(s0[16] ? (s1[15:0] != 16'hFFFF) : lt);", "(s1[15:0] != 16'hFFFF)", "lt"),
  (D, "ACS: both sums at the limit", "(s0[16] ? (s1[15:0] != 16'hFFFF) : lt);", "(s1[15:0] != 16'hFFFF)", "1'b1"),
- (D, "ACS metric wraps", "c1 = s1[15:0] | {16{s1[16]}};", "{16{s1[16]}}", "16'd0"),
+ (D, "ACS metric wraps", "c0 = s0[15:0] | {16{s0[16]}};", "{16{s0[16]}}", "16'd0"),
  (D, "ACS2 halves exchanged", "c.acs2 ? {v1[15:0], v0[15:0]}", "{v1[15:0], v0[15:0]}", "{v0[15:0], v1[15:0]}"),
  (D, "decision bits exchanged", "vr1 <= {d_s1, vr1[31:1]};", "d_s1", "d_s0"),
  (D, "rounding constant missing, real part", "m_ll <= al * bl   + $signed({17'd0, c.r_pair, 14'd0});", "c.r_pair", "1'b0"),

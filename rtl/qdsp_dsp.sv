@@ -61,7 +61,7 @@ module qdsp_dsp
   function automatic logic [16:0] acs(input logic [15:0] m0, m1, d0, d1);
     logic [16:0] s0, s1; logic [15:0] c0, c1; logic lt, v;
     s0 = {1'b0, m0} + {1'b0, d0}; s1 = {1'b0, m1} + {1'b0, d1};
-    c0 = s0[15:0] | {16{s0[16]}}; c1 = s1[15:0] | {16{s1[16]}};
+    c0 = s0[15:0] | {16{s0[16]}}; c1 = s1[15:0];                         // c1 is only taken without overflow
     lt = (s1[15:0] < s0[15:0]);
     v = !s1[16] && (s0[16] ? (s1[15:0] != 16'hFFFF) : lt);               // tie: the first one
     acs = {v, v ? c1 : c0};
