@@ -24,13 +24,13 @@ typedef uint64_t u64;
 static std::map<std::string, u64> ok, seen;
 static const char *dspname(u32 i) { static char b[40]; sprintf(b, "dsp %02x.%u.%02x", i & 0x7f, i >> 12 & 7, (i & 0x7f) == 0x5b ? 0 : i >> 25); return b; }
 int main(int ac, char **av) {
-  int s0 = ac > 1 ? atoi(av[1]) : 1, cnt = ac > 2 ? atoi(av[2]) : 20, N = ac > 3 ? atoi(av[3]) : 10000; bool vb = ac > 4;
+  int s0 = ac > 1 ? atoi(av[1]) : 1, cnt = ac > 2 ? atoi(av[2]) : 20, N = ac > 3 ? atoi(av[3]) : 10000; bool vb = ac > 4 && av[4][0] != '+';
   const char *e = getenv("RVFI"); bool rvfi = !e || atoi(e);
   u64 tot = 0, traps = 0, irqs = 0, cyc = 0, dsps = 0, loops = 0; Feat F; core_features(F);
   for (int s = s0; s < s0 + cnt; s++) {
     static Ref *ref = nullptr; delete ref; ref = new Ref(core_isa(), CORE_PRIV, CORE_PMP); Ref &r = *ref; memset(r.mem, 0, MEMB); for (int i = 0; i < 32; i++) r.s()->XPR.write(i, 0);
     Gen g(s, r.mem, F); g.program(s); DspRef dsp;
-    VerilatedContext cx; Vdut t{&cx}; auto &memc = t.rootp->dut__DOT__memc; for (u32 a = 0; a < MEMB; a += 4) memc[a / 4] = r.word(a);
+    VerilatedContext cx; cx.commandArgs(ac, av); Vdut t{&cx}; auto &memc = t.rootp->dut__DOT__memc; for (u32 a = 0; a < MEMB; a += 4) memc[a / 4] = r.word(a);
     std::mt19937 q(s * 7 + 1); std::deque<Store> ds; int n = 0, idle = 0, run = 0, held[3] = {0, 0, 0}; bool usei = CORE_IRQ && s % 4;
     bool evalnow = false, plainstore = false, afterirq = false; std::deque<std::string> hist; char b[400];
     t.rst = 1; t.irq = 0; t.clk = 0; t.eval();
