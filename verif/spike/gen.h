@@ -183,7 +183,7 @@ struct Gen {
   }
   // a random word must not write a register that is kept or jump away
   void fixrandom() { u32 a = pc - 4; u32 op[] = {0x77, 0x1B, 0x3B, 0x43, 0x47, 0x4B, 0x4F, 0x53, 0x5F, 0x57, 0x1B, 0x3B, 0x1F, 0x3F, 0x5F, 0x7F}; m[a] = op[R(16)] | (m[a] & 0x80); }
-  void divide() { u32 a = rs(), b = rs(); switch (R(6)) { case 0: case 1: b = 0; break; case 2: a = 0; break; case 3: b = a; break; default: break; } w(1u << 25 | b << 20 | a << 15 | (4 + R(4)) << 12 | rd() << 7 | 0x33); }
+  void divide() { u32 a = rs(), b = rs(); if (R(5) == 0) { static const u32 q[] = {0xffffffff, 0xfffffffe, 1, 2, 0x80000000, 0x7fffffff}; li(5, R(3) ? 0x80000000 : 0x80000001); li(6, q[R(6)]); w(1u << 25 | 6 << 20 | 5 << 15 | (4 + R(4)) << 12 | rd() << 7 | 0x33); return; } switch (R(6)) { case 0: case 1: b = 0; break; case 2: a = 0; break; case 3: b = a; break; default: break; } w(1u << 25 | b << 20 | a << 15 | (4 + R(4)) << 12 | rd() << 7 | 0x33); }
   void divmix() { u32 k = R(6); if (R(2)) h(1); if (k < 3 && F.a) { static const u32 f5[] = {1, 0, 4, 12, 8, 16, 20, 24, 28, 2, 3}; u32 f = f5[R(11)]; w(f << 27 | (f == 2 ? 0 : rs()) << 20 | 8 << 15 | 2 << 12 | (R(2) ? 0 : rd()) << 7 | 0x2f); }
     else if (k == 3) w(I(4 * R(12) + 1 + R(3), 8, 2, rd(), 3)); else if (k == 4) w(Sw(4 * R(12) + 1 + R(3), rs(), 8, 2)); else h(1);
     divide(); if (R(4) == 0) simple(); divide(); if (R(3) == 0) divide(); }

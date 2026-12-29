@@ -124,12 +124,15 @@ module qdsp_dsp
 
   // ---- 32-bit accumulator: acc32 + product, saturated ----
   // The product is hi:lo. The sum fits if its upper half equals its sign; the comparisons of
-  // hi do not wait for the carry of the lower half.
+  // hi do not wait for the carry of the lower half. The upper half is hi, minus 1 for a negative
+  // acc32, plus the carry.
   wire [31:0] p_hi = d_p[63:32];
   wire [32:0] m_lo = {1'b0, acc32} + {1'b0, d_p[31:0]};
-  wire        h_0  = (p_hi == 32'd0), h_1 = (p_hi == 32'd1), h_m1 = (p_hi == 32'hFFFF_FFFF), h_m2 = (p_hi == 32'hFFFF_FFFE);
-  wire        up_0 = (acc32[31] == m_lo[32]) ? h_0  : acc32[31] ? h_1 : h_m1;    // upper half of the sum is 0
-  wire        up_1 = (acc32[31] == m_lo[32]) ? h_m1 : acc32[31] ? h_0 : h_m2;    // ... is -1
+  wire        h_0  = (p_hi == 32'd0), h_m1 = (p_hi == 32'hFFFF_FFFF);
+  wire        m_eq = (acc32[31] == m_lo[32]);
+  // a carry without a negative acc32 leaves bit 31 at 0, a negative acc32 without a carry at 1
+  wire        up_0 = m_eq ? h_0  : (!acc32[31] && h_m1);        // upper half of the sum is 0
+  wire        up_1 = m_eq ? h_m1 : (acc32[31] && h_0);          // ... is -1
   wire        m_ok = m_lo[31] ? up_1 : up_0;
   wire [31:0] m_r  = m_ok ? m_lo[31:0] : {d_p[63], {31{!d_p[63]}}};
 
