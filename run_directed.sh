@@ -23,6 +23,9 @@ for f in sw/directed/*.S; do
   python3 sw/bin2hex.py $b.bin $b.hex > /dev/null
   if [[ $t = *halt* ]]; then   # halts and resumes at random moments, debug build
     ./sim/tb_halt +IMEM="$PWD/$b.hex" > sim/dir_$t.log 2>&1 || true; ok='^HALT: PASS'
+    if [ $t = dsp_irq_halt ]; then   # and without halts
+      ./sim/tb_directed +IMEM="$PWD/$b.hex" +MAXCYC=200000 | grep -q '^\[TB\] PASS$' || ok='^not passed without halts'
+    fi
   else
     ./sim/tb_directed +IMEM="$PWD/$b.hex" +MAXCYC=100000 > sim/dir_$t.log 2>&1 || true; ok='^\[TB\] PASS$'
   fi

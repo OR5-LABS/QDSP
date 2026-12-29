@@ -25,6 +25,7 @@ module tb_qdsp_halt;
     .dbg_haltreq(hreq), .dbg_resumereq(rreq), .dbg_halted(halted), .dbg_ar_valid(1'b0), .dbg_ar_write(1'b0),
     .dbg_ar_regno(5'd0), .dbg_ar_wdata(32'd0), .dbg_ar_rdata(), .dbg_dpc());
   initial begin
+    void'($value$plusargs("SEED=%d", seed));                   // another pattern of halts
     if (!$value$plusargs("IMEM=%s", f)) begin $display("no +IMEM"); $finish; end
     for (i = 0; i < 8192; i = i + 1) begin imem[i] = 32'h13; dram[i] = 0; end
     $readmemh(f, imem);
