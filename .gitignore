@@ -1,5 +1,6 @@
 # Simulation and build outputs
 sim/
+!fpga/arty_bench/sim/
 build/
 obj_dir/
 *.vvp
@@ -53,4 +54,3 @@ sw/vivado*
 sw/firmware.mem
 /build/
 
-compliance/

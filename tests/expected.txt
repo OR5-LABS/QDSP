@@ -1,4 +1,6 @@
 build.sh 0 1 0
 run_acs.sh 0 1 0
 run_debug.sh 0 2 2
+run_directed.sh 0 21 0
+run_dsp.sh 0 2 0
 run_rvfi.sh 0 1 0

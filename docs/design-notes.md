@@ -1,65 +1,121 @@
-<p align="center"><a href="https://or5.org"><img src="assets/or5-logo.png" alt="OR5 Labs" width="120"></a></p>
+# QDSP - design notes
 
-# QDSP
+QDSP is a single-issue, in-order RV32IMAC core with a fixed-point DSP unit. All memories are
+clocked: a block RAM or an SRAM macro answers one cycle after the address.
 
-**DSP-class RV32IM core**. Part of the OR5 Labs OR5 core family.
+## Pipeline
 
-[![CI](https://github.com/OR5-LABS/qdsp/actions/workflows/ci.yml/badge.svg)](https://github.com/OR5-LABS/qdsp/actions/workflows/ci.yml)
-
-> **Status: research prototype.** It builds and passes its own self-checking simulations (see [Test status](#test-status)). It has not been through architectural compliance testing, formal verification or silicon, and is not yet production-ready.
-
-## Purpose
-
-The family's signal-processing core: integer DSP with an architectural accumulator and saturation.
-
-| | |
+| Stage | Work |
 |---|---|
-| ISA | RV32IM + Zicsr + custom-0 DSP instructions |
-| Specialty | Multiply-accumulate with saturation for DSP loops. |
-| License | MIT |
+| F | Instruction word arrives, 16-bit code is expanded, prediction and loop registers give the next address |
+| X | Decode, registers, ALU, branches, CSRs, traps, interrupts; address phase of the data memory; pointers and loop count |
+| W | Load data; 32-bit product; packed arithmetic; four 16x16 products and the accumulator shift go to registers |
+| B | Sums, rounding, saturation, accumulators; register write |
 
-## Microarchitecture
+An instruction that leaves X is final: W and B cannot trap. All DSP state outside X changes in B,
+in program order, so nothing has to be undone.
 
-- Two-phase in-order pipeline: IF, then a combined decode/execute/memory/writeback stage.
-- Dedicated signed 32-bit accumulator with sticky saturation, driven by custom-0 instructions.
-- Multi-cycle M-extension ops stall via a busy handshake.
+## Where DSP instructions take operands and deliver results
 
-## Build and test
+| Class | Operands | Result | Next instruction that needs it |
+|---|---|---|---|
+| Packed, pack, minimum, maximum, clip, `ACS`, `ACS2`, `QSETACC` | W | end of W | DSP unit: 0 cycles of delay; others: 1 |
+| `CMULR`, `CMULI`, `PMULQ15`, `CMULQ15`, `CMULCQ15`, `RDACC`, reads of accumulator state | W | end of B | DSP unit: 1; others: 2 |
+| `QMAC`, `MULQ31` | X | end of B | DSP unit: 1; others: 2 |
+| `MACD` and the other 16-bit accumulating forms | W | accumulator, end of B | the next accumulation: 0; `RDACC`: 1 |
+| `MACW` | X | accumulator, end of B | the same |
+| Loads through a pointer | - | end of W | DSP unit: 0; others: 1 |
+| Stores, steps in registers, `LOOP`, `DSPWR` | X | - | - |
 
-Requirements: Icarus Verilog 12, Python 3 (with `numpy` for the FPU vectors), and a RISC-V GCC. Scripts look for `riscv-none-elf-gcc` on `PATH`, or in the directory given by `RISCV_TC`. On Ubuntu, `gcc-riscv64-unknown-elf` works once aliased to the `riscv-none-elf-` prefix (see `.github/workflows/ci.yml`).
+An operand in W comes from a bypass behind W. This is why a load directly followed by a
+multiply-accumulate loses no cycle. Operands in X wait one cycle after a load, like in the ALU.
 
-```bash
-./run_tests.sh             # run every test and compare with tests/expected.txt
-./run_tests.sh --baseline  # re-record the baseline after an intended change
-```
+## Accumulators and rounding
 
-`run_tests.sh` compares each script's exit code and PASS/FAIL verdict counts with the recorded baseline, because most testbenches end with `$finish` and exit 0 even on failure. Some tests include deliberate negative controls, so a baseline can contain expected FAIL lines.
+- `A0` and `A1` have 64 bits and wrap; 2^33 products of two 16-bit numbers fit.
+- `RDACC` shifts in W and rounds and saturates in B. It adds half of the last place (2^(n-1)) before the
+  shift, so ties go up. `MULQ31` uses the same rounding and saturation.
+- For products in Q15 half of the last place is added inside the DSP blocks.
+- `QMAC` keeps the first QDSP's accumulator of 32 bits with saturation after every step. It is
+  separate from `A0` and `A1`.
+- The flag is set by every instruction that saturates a result of arithmetic. `ACS`, `ACS2`, `CLIP` and `CLIPU` leave it alone.
 
-## Test status
+## Pointers
 
-Recorded in an Ubuntu 24.04 container (Icarus Verilog 12, GCC 13.2 for RISC-V) on 19 September 2026.
+`P0` to `P3` are registers of X. A load or store uses the pointer as the address, then adds a constant or a
+register. Pointers in the general registers would need a second write port in the register file;
+separate ones also keep the address path short and leave more registers for data. The accumulating
+instructions have no result, so their `rd` is free for a load: `MACD` with load computes a
+sum and fetches the next operand in one cycle.
 
-| Script | Exit | PASS lines | FAIL lines | Result |
-|---|---|---|---|---|
-| `build.sh` | 0 | 1 | 0 | Pass (baseline) |
-| `run_debug.sh` | 0 | 1 | 2 | Pass (baseline) |
-| `run_rvfi.sh` | 0 | 1 | 0 | Pass (baseline) |
+Accesses across a word boundary work and take one cycle more.
 
-## Known limitations
+## Hardware loop
 
-- Custom DSP instructions need hand-written assembly or intrinsics.
-- Synthesis and resource utilization evaluated for Digilent Arty A7-100T (`xc7a100tcsg324-1`).
-- riscv-arch-test v2.7.4 results are in `tests.md`. No formal proofs, coverage data or ASIC results are published yet.
+`LOOP rs1, label` runs the code from the next instruction to the one at `label` `rs1` times (0 counts as 1).
+Registers: `LSTART`, `LLAST` (address of the last instruction), `LCOUNT` (passes left).
 
-## Vendored dependencies
+- F compares its address with `LLAST`, like one more entry of the target buffer, and counts ahead. No cycle is lost
+  between passes, also for a body of one instruction. The end of the loop costs nothing.
+- X counts the passes that really happened and checks F. A redirect loads the count of X into F.
+- `LOOP` and writes to the three registers start the fetch again (2 cycles).
+- A branch, a jump, `MRET`, `LOOP` or a write of the loop registers as the last instruction ignores the loop.
+- A trap or interrupt on the last instruction does not count as a pass. A handler that uses a loop
+  itself has to save the three registers.
+- There is one level. Outer loops use ordinary branches.
 
-- Stateless datapath leaf cells from the OR5-era Three-SIPP-ESR (ALU, multiply/divide, register file, immediate generator and related packages) are vendored in `shared/three_sipp_esr/rtl/`. They are an older snapshot and are **not** kept in sync with [OR5-LABS/three_sipp_esr](https://github.com/OR5-LABS/three_sipp_esr).
-- Common test programs, linker script and `bin2hex.py` from the OR5 tree are vendored in `shared/sw/`.
+For full speed, put 32-bit instructions at the start of the body and align it to 4 bytes.
 
-## The OR5 family
+## Saving the state in an interrupt handler
 
-See [or5.org](https://or5.org) and the other OR5-LABS repositories. Each core has a distinct role; pick the one whose purpose matches your workload.
+`DSPRD` and `DSPWR` reach all 15 registers. Write register 0 (the 32-bit accumulator) and the flag with `DSPWR`,
+not with `QSETACC`, which clears the flag. `sw/directed/dsp_irq_halt.S` contains a complete handler.
+A handler that does not use DSP instructions has nothing to save.
 
-## License
+## Other waiting
 
-MIT. See [LICENSE](LICENSE).
+| Case | Cycles |
+|---|---|
+| Result of a load, `MUL`, atomic in the next instruction | 1 |
+| Wrong prediction, `FENCE.I`, trap, `MRET` | 2 |
+| CSR instruction | 2 more; 3 more if it writes |
+| Divide | 3 to 20, by the size of the quotient |
+| `AMO` | 2 more |
+
+An interrupt is taken before the instruction in X unless that is a divide or CSR instruction that
+has started.
+
+## Choice of the instructions
+
+The kernels in `fpga/arty_bench/sw/dsp` use the accumulating forms `MACD`, `CMAC`, `CMACC` and `MACW`, `RDACC`, the
+Q15 and Q31 products, the halving butterflies, `PACKLL`, `PACKLH`, `PACKHH`, `PMIN16`, `PMAX16`, `MAX`, `ACS`,
+`ACS2`, the pointers and the loop. The others share the hardware of these and complete the set for
+fixed-point code: `CMULCQ15` (inverse transforms), `MSUD`, `MACDS`, `MACX`, `MACXS`, `PSUB16`, `PACKHL`,
+`QADD`, `QSUB`, `MIN`, `CLIP`, `CLIPU`. The nine instructions of the first QDSP are kept.
+Left out, because no kernel gained from them: circular and bit-reversed addressing, a second
+loop level.
+
+## Differences from the first QDSP
+
+The first version (two phases, 50 MHz, no CSRs) is in the history of this repository, commit `1b519b0`.
+
+| | First QDSP | Now |
+|---|---|---|
+| Nine DSP instructions (`QMAC` ... `CMULI`, `ACS`) | | same encodings, same results |
+| `funct7` of these instructions | ignored | must be 0; other values are new instructions or trap |
+| Unknown instructions | ignored | illegal-instruction trap |
+| CSRs, traps, interrupts, `FENCE.I` | none | machine mode, three interrupts |
+| `ECALL`, `EBREAK` | ignored | trap; with `RISCV_DEBUG`, `EBREAK` halts as before |
+| Misaligned atomics | done at the aligned address | trap |
+| Memories | answer in the same cycle | answer one cycle after the address |
+| Debug port | | same signals and use; memory traffic of instructions before the halt is finished first |
+| `rvfi_trap`, `rvfi_intr` | always 0 | used |
+
+## Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `RESET_PC` | 0 | first instruction |
+| `IRQ_EN` | 1 | timer, software and external interrupt; with 0 `mie` reads zero |
+| `BPRED` | 1 | branch prediction; the hardware loop works without it |
+| `BHT_BITS`, `BTB_BITS`, `BTB_TAG` | 8, 7, 0 | size of the predictor; tag 0 = whole address |
