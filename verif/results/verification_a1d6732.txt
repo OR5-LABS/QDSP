@@ -1,0 +1,165 @@
+Verification results, QDSP, all in simulation
+RTL: commit a1d6732. Simulator: Verilator 5.036. Reference for the random programs: Spike 7d673bd and verif/spike/dspref.h.
+
+Certification tests (riscv-arch-test ff048d2, Sail RISC-V model 0.17.1, GCC 15.2.0-1)
+Declared: RV32IMAC, Zicsr, Zifencei, Zicntr, non-standard instructions, machine mode
+                             IRQ_EN=1   IRQ_EN=0
+priv/Exceptions              7/7        7/7
+priv/Interrupts              12/12      12/12
+priv/Sm                      29/29      29/29
+rv32i/I                      39/39      39/39
+rv32i/M                      8/8        8/8
+rv32i/Zaamo                  9/9        9/9
+rv32i/Zalrsc                 2/2        2/2
+rv32i/Zca                    26/26      26/26
+rv32i/Zicntr                 2/2        2/2
+rv32i/Zicsr                  6/6        6/6
+rv32i/Zifencei               1/1        1/1
+rv32i/Zmmul                  4/4        4/4
+TOTAL                        145/145    145/145
+
+riscv-tests (d11abcf): 76 of 78 pass with IRQ_EN=1 and with IRQ_EN=0
+  FAIL rv32mi/breakpoint   needs trigger CSRs, which this core does not have
+  FAIL rv32mi/pmpaddr      assumes physical memory protection, which this core does not have
+
+Random programs, normal target buffer: seeds 100000 to 101649, 16,500,000 instructions, 2,570,651 DSP instructions,
+  239,896 jumps of the hardware loop, 343,608 traps, 856,764 interrupts, 0 differences
+  SC failed: 13,726
+  SC stored: 18,825
+  accepted: SC fails after another store of this hart since LR (Zalrsc: SC may fail spuriously; not a constrained loop): 3,590
+  accepted: marchid is chosen by the implementation: 627
+  accepted: mcycle counts clock cycles: 2,650
+  accepted: mhpmcounter3..6 and mhpmevent3..6 are implemented; Spike reads them as zero: 1,559
+  accepted: mip shows the interrupt lines: 242
+  accepted: misa.X says that there are non-standard instructions: 652
+  accepted: misaligned LR/SC/AMO: misaligned exception instead of access fault (A extension allows both): 19,504
+  accepted: mtvec.MODE is WARL: this core has direct mode only: 825
+  cause 11: 11,336
+  cause 2: 296,054
+  cause 3: 16,714
+  cause 5: 3,875
+  cause 7: 15,629
+  interrupt 11: 357,732
+  interrupt 3: 280,939
+  interrupt 7: 218,093
+  interrupt directly after the CSR write or MRET that enables or could enable it: 743,336
+  interrupt while a hardware loop is active: 315,547
+  different DSP codes (opcode, funct3, funct7) executed: 204, fewest executions of one: 100
+
+Random programs, target buffer of 8 entries with a 2-bit tag: seeds 200000 to 200899, 9,000,000 instructions, 1,339,006 DSP instructions,
+  121,513 jumps of the hardware loop, 185,373 traps, 553,214 interrupts, 0 differences
+  SC failed: 6,722
+  SC stored: 9,893
+  accepted: SC fails after another store of this hart since LR (Zalrsc: SC may fail spuriously; not a constrained loop): 1,929
+  accepted: marchid is chosen by the implementation: 288
+  accepted: mcycle counts clock cycles: 1,482
+  accepted: mhpmcounter3..6 and mhpmevent3..6 are implemented; Spike reads them as zero: 791
+  accepted: mip shows the interrupt lines: 152
+  accepted: misa.X says that there are non-standard instructions: 397
+  accepted: misaligned LR/SC/AMO: misaligned exception instead of access fault (A extension allows both): 10,944
+  accepted: mtvec.MODE is WARL: this core has direct mode only: 450
+  cause 11: 6,235
+  cause 2: 160,492
+  cause 3: 7,702
+  cause 5: 2,249
+  cause 7: 8,695
+  interrupt 11: 230,640
+  interrupt 3: 181,457
+  interrupt 7: 141,117
+  interrupt directly after the CSR write or MRET that enables or could enable it: 470,679
+  interrupt while a hardware loop is active: 207,966
+  different DSP codes (opcode, funct3, funct7) executed: 204, fewest executions of one: 26
+
+DSP instructions of the first QDSP on its RTL (commit 1b519b0) and on this one: 3,823,081 instructions in 800 programs,
+  6,572,699 register writes and stores compared, 0 differences
+
+Debug halts: sw/directed/halt_stress and dsp_irq_halt, 200 patterns each, 964,934 halts, 0 failures
+
+Planted bugs (verif/spike/plant.py): 83, one at a time, 80 found by the random programs, 3 without a wrong result; the unchanged core passes the same programs
+  FOUND  1 bypass W to rs1 missing (seed 1 instruction 1: RVFI: rs1 x1: core 00000000, Spike 6ad9a000)
+  FOUND  2 bypass W to rs2 missing (seed 1 instruction 186: RVFI: rs2 x30: core 0436e75b, Spike 00000008)
+  FOUND  3 bypass B to rs1 missing (seed 1 instruction 77: RVFI: rs1 x4: core 00000000, Spike 00000006)
+  FOUND  4 bypass B to rs2 missing (seed 1 instruction 416: RVFI: rs2 x15: core 7fff8000, Spike 7fff7fff)
+  FOUND  5 RDACC does not wait for the accumulator (seed 6 instruction 3186: register: core we=1 x5=00007fff, reference we=1 x5=ffff8000)
+  FOUND  6 DSP unit does not wait for a result of B (seed 1 instruction 1510: RVFI: rs2 x22: core 00000000, Spike a088fd12)
+  FOUND  7 X does not wait for a DSP result of W (seed 1 instruction 757: register: core we=1 x13=00000080, reference we=1 x13=00020004)
+  FOUND  8 late operand 1 not taken from B (seed 3 instruction 575: RVFI: rs1 x12: core 0000039c, Spike 0006f000)
+  FOUND  9 late operand 2 not taken from B (seed 2 instruction 1587: RVFI: rs2 x11: core 000300d4, Spike ab000300)
+  FOUND  10 late operand lost in a crossing access (seed 15 instruction 312: RVFI: rs1 x17: core 000300d2, Spike 75e3ed7b)
+  FOUND  11 illegal CSR code writes the CSR (seed 10 instruction 2600: mscratch: core 00000a00, Spike 00000a06)
+  FOUND  12 write to a read-only CSR does not trap (seed 1 instruction 1423: Spike traps, the core does not)
+  FOUND  13 CSR write leaves X one cycle early (seed 2 instruction 2802: the core took an interrupt that Spike does not take)
+  FOUND  14 interrupt taken inside a CSR instruction (seed 2 instruction 1232: mstatus: core 00001800, Spike 00001880)
+  FOUND  15 memory accessed although an interrupt is taken (seed 1 instruction 359: the core stored something that the reference does not store)
+  FOUND  16 wrong interrupt cause (seed 1 instruction 226: register: core we=1 x31=80000007, reference we=1 x31=8000000b)
+  FOUND  17 mcause without the interrupt bit (seed 1 instruction 225: RVFI: rvfi_intr is not set for the first instruction of the handler)
+  FOUND  18 mtval not zero for an interrupt (seed 1 instruction 226: mtval: core 00000212, Spike 00000000)
+  FOUND  19 a branch at the loop end counts a pass (seed 1 instruction 825: RVFI: next pc: core 0000073e, reference 0000074e)
+  FOUND  20 a jump at the loop end counts a pass (seed 1 instruction 231: RVFI: next pc: core 000001da, reference 0000021e)
+  FOUND  21 loop: one pass too many (seed 6 instruction 650: RVFI: next pc: core 0000043c, reference 0000043e)
+  FOUND  22 a killed instruction counts a pass (seed 1 instruction 980: DSP state register 14: core 00000003, model 00000004)
+  FOUND  23 loop target after a wrong prediction (seed 4 instruction 1780: PC)
+  MISSED 24 loop prediction not checked
+  FOUND  25 new loop registers without a flush (seed 8 instruction 1564: RVFI: next pc: core 00000d36, reference 00000d32)
+  FOUND  26 a killed access moves the pointer (seed 1 instruction 226: DSP state register 10: core 00000004, model 00000000)
+  FOUND  27 wrong pointer step of a MAC with load (seed 1 instruction 229: DSP state register 10: core 00000002, model 00000004)
+  FOUND  28 SPWR takes the pointer from rs1 (seed 1 instruction 246: store: core [0]=80000000/ffffffff, reference [30088]=80000000/ffffffff)
+  FOUND  29 SPH stores a word (seed 1 instruction 1438: store: core [30088]=0007000e/ffffffff, reference [30088]=0000000e/0000ffff)
+  FOUND  30 byte lanes of a pointer access (seed 1 instruction 597: store: core [30088]=00000001/ffffffff, reference [30088]=00000100/ffffff00)
+  FOUND  31 DSPRD of LLAST (seed 5 instruction 617: register: core we=1 x5=00000468, reference we=1 x5=00000470)
+  FOUND  32 signs of the 32x32 product (seed 1 instruction 434: register: core we=1 x6=7fffffff, reference we=1 x6=80000000)
+  FOUND  33 SC always succeeds (seed 1 instruction 583: the core stored something that the reference does not store)
+  FOUND  34 halfword across two words (seed 1 instruction 457: register: core we=1 x15=0000000a, reference we=1 x15=0000170a)
+  FOUND  35 LPH not sign-extended (seed 1 instruction 2648: register: core we=1 x6=0000d007, reference we=1 x6=ffffd007)
+  FOUND  36 ECALL with a register field executes (seed 3 instruction 1457: mcause: core 0000000b, Spike 00000002)
+  FOUND  37 a trapped DSP instruction changes state (seed 1 instruction 225: DSP state register 2: core 00000000, model ffff8000)
+  MISSED 38 count ahead not loaded after a redirect
+  MISSED 39 count ahead one too long
+  FOUND  40 loop end compared without the halfword bit (seed 8 instruction 625: RVFI: next pc: core 000004f4, reference 0000050e)
+  FOUND  41 legality of a DSP code across two words (seed 1 instruction 181: the core traps, Spike does not)
+  FOUND  42 Zcb codes execute (seed 3 instruction 106: Spike traps, the core does not)
+  FOUND  43 half instruction kept over a loop jump (seed 1 instruction 1067: the core traps, Spike does not)
+  FOUND  44 unknown CSR does not trap (seed 1 instruction 182: Spike traps, the core does not)
+  FOUND  45 carry of the subtraction, low lane (seed 1 instruction 525: register: core we=1 x26=00000b84, reference we=1 x26=00000b85)
+  FOUND  46 halving add rounds up (seed 1 instruction 412: register: core we=1 x10=00000001, reference we=1 x10=00000000)
+  FOUND  47 flag misses the upper lane (seed 16 instruction 449: DSP state register 1: core 00000000, model 00000001)
+  FOUND  48 packed minimum unsigned (seed 1 instruction 3388: register: core we=1 x17=0007fffc, reference we=1 x17=00077552)
+  FOUND  49 PACKLH takes the wrong half (seed 2 instruction 171: register: core we=1 x19=0f700002, reference we=1 x19=0f70fdfa)
+  FOUND  50 QADD saturates to the wrong side (seed 3 instruction 4367: register: core we=1 x13=7fffffff, reference we=1 x13=80000000)
+  FOUND  51 CLIP ignores negative values (seed 8 instruction 1332: register: core we=1 x6=80000001, reference we=1 x6=fffffffc)
+  FOUND  52 CLIPU keeps -2^n (seed 2 instruction 264: register: core we=1 x7=fffc0000, reference we=1 x7=00000000)
+  FOUND  53 ACS tie goes to the second path (seed 1 instruction 2266: DSP state register 7: core c0000620, model 40000620)
+  FOUND  54 ACS: first sum above the limit (seed 1 instruction 812: register: core we=1 x18=ffff4000, reference we=1 x18=40004000)
+  FOUND  55 ACS: both sums at the limit (seed 2 instruction 334: register: core we=1 x13=0001ffff, reference we=1 x13=0000ffff)
+  FOUND  56 ACS metric wraps (seed 1 instruction 1135: register: core we=1 x14=0000ffe7, reference we=1 x14=0000ffff)
+  FOUND  57 ACS2 halves exchanged (seed 1 instruction 235: register: core we=1 x14=215721ba, reference we=1 x14=21ba2157)
+  FOUND  58 decision bits exchanged (seed 1 instruction 812: DSP state register 7: core 00000c40, model 80000c40)
+  FOUND  59 rounding constant missing, real part (seed 1 instruction 534: register: core we=1 x16=0000fffd, reference we=1 x16=0000fffe)
+  FOUND  60 lane product uses the wrong half (seed 1 instruction 241: register: core we=1 x17=4b130000, reference we=1 x17=50b90000)
+  FOUND  61 imaginary part added instead of subtracted (seed 1 instruction 229: DSP state register 2: core dd177c0a, model dd177c0b)
+  FOUND  62 Q15 saturation checks one bit too few (seed 20 instruction 468: register: core we=1 x5=f1e20064, reference we=1 x5=7fff0064)
+  FOUND  63 QMAC: borrow case of the saturation (seed 1 instruction 218: register: core we=1 x6=7fffffff, reference we=1 x6=80120264)
+  FOUND  64 QMAC: carry case of the saturation (seed 4 instruction 3134: register: core we=1 x17=80000000, reference we=1 x17=2900c311)
+  FOUND  65 QMAC saturates to the wrong side (seed 1 instruction 215: register: core we=1 x13=7fffffff, reference we=1 x13=80000000)
+  FOUND  66 RDACC: carry of the rounding (seed 1 instruction 594: register: core we=1 x7=80000000, reference we=1 x7=00000000)
+  FOUND  67 RDACC: 16-bit limit (seed 11 instruction 3944: register: core we=1 x18=000082f7, reference we=1 x18=00007fff)
+  FOUND  68 RDACC: shift without sign (seed 1 instruction 413: register: core we=1 x5=7fffffff, reference we=1 x5=fffdd178)
+  FOUND  69 MULQ31 rounds with the wrong bit (seed 5 instruction 838: register: core we=1 x10=00018031, reference we=1 x10=00018032)
+  FOUND  70 start from zero ignored for A1 (seed 1 instruction 225: DSP state register 5: core fc0bba30, model 00000000)
+  FOUND  71 MSUD: carry (seed 1 instruction 288: DSP state register 2: core dd177e3e, model dd177e3f)
+  FOUND  72 CMAC: A1 takes the real part (seed 1 instruction 225: DSP state register 4: core ffff8000, model 00008000)
+  FOUND  73 QSETACC keeps the flag (seed 4 instruction 1607: DSP state register 1: core 00000001, model 00000000)
+  FOUND  74 RDACC does not set the flag (seed 4 instruction 1561: DSP state register 1: core 00000000, model 00000001)
+  FOUND  75 DSPWR to A1 high (seed 2 instruction 2113: DSP state register 5: core fffffffe, model ffffffff)
+  FOUND  76 QRDACC reads the state named by rs2 (seed 2 instruction 1514: register: core we=1 x7=0d254afd, reference we=1 x7=80000000)
+  FOUND  77 MRET does not restore the enable bit (seed 1 instruction 193: mstatus: core 00001880, Spike 00001888)
+  FOUND  78 timer before software interrupt (seed 1 instruction 362: register: core we=1 x31=80000007, reference we=1 x31=80000003)
+  FOUND  79 mepc keeps bit 0 (seed 8 instruction 1161: mepc: core ffffffff, Spike fffffffe)
+  FOUND  80 remainder has the sign of the divisor (seed 1 instruction 2333: register: core we=1 x6=0000173a, reference we=1 x6=ffffe8c6)
+  FOUND  81 overflow of the division (seed 10 instruction 187: register: core we=1 x10=80000000, reference we=1 x10=40000000)
+  FOUND  82 SRA shifts in zeros (seed 3 instruction 1637: register: core we=1 x14=0797e789, reference we=1 x14=ff97e789)
+  FOUND  83 SLTU compares signed (seed 1 instruction 439: register: core we=1 x12=00000001, reference we=1 x12=00000000)
+Not found, reasons:
+  loop prediction not checked: a safeguard: X and the fetch unit count the same passes, so the check has nothing to correct. Planted together with "count ahead not loaded", it gives wrong results and is found
+  count ahead not loaded after a redirect: X corrects the prediction; measured cost 2 cycles for each loop end
+  count ahead one too long: X corrects the prediction; measured cost 2 cycles for each loop end

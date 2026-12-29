@@ -12,7 +12,7 @@
 
 </div>
 
-A compact 32-bit core for filters, transforms, correlation and channel decoding, written in SystemVerilog, with no third-party RTL dependencies.
+A 32-bit core for filters, transforms, correlation and channel decoding, written in SystemVerilog, with no third-party RTL dependencies.
 
 ---
 
@@ -59,13 +59,23 @@ Encoding and exact results: [rtl/qdsp_pkg.sv](rtl/qdsp_pkg.sv). C functions: [sw
 
 ## Performance
 
-@PERF_INTRO@
+Measured on a Digilent Arty A7-100T at 105 MHz, code and data in on-chip block RAM, GCC 14.2.0.
 
 | Kernel | Plain C, cycles | DSP instructions, cycles | Gain |
 | :--- | ---: | ---: | :---: |
-@KERNELS@
+| FIR filter, 32 taps, 256 samples, Q15 | 40,506 | 8,290 | **4.89×** |
+| FIR filter, 64 taps, 256 samples, Q15 | 76,854 | 14,434 | **5.32×** |
+| IIR filter, 2 biquads, 256 samples, Q15 | 9,809 | 4,660 | **2.10×** |
+| IIR filter, 1 biquad and gain, 256 samples, Q31 | 16,031 | 3,826 | **4.19×** |
+| FFT, 256 points, complex Q15 | 24,456 | 5,618 | **4.35×** |
+| Dot product, 256 elements, Q15, 64-bit result | 2,332 | 284 | **8.21×** |
+| Matrix product, 16 × 16, Q15 | 22,749 | 5,782 | **3.93×** |
+| Correlation, 64 complex samples, 32 lags | 27,070 | 4,628 | **5.85×** |
+| Gain, limiter, peak, 256 samples, Q15 | 3,253 | 806 | **4.04×** |
+| Viterbi, K = 7, 262 steps, only `ACS` of the first QDSP | 199,959 | 114,305 | **1.75×** |
+| Viterbi, K = 7, 262 steps, with `ACS2` | 199,959 | 41,463 | **4.82×** |
 
-@SCORES@
+CoreMark: **3.735 CoreMark/MHz**, 392.2 at 105 MHz. Dhrystone 2.1: **1.724 DMIPS/MHz**, 181.1 DMIPS.
 
 The C versions are compiled with `-O3 -funroll-loops`; both versions give the same results bit by bit, equal to a reference computed on a PC. Sources: [fpga/arty_bench/sw/dsp/](fpga/arty_bench/sw/dsp/). Details: [tests.md](tests.md).
 
@@ -77,11 +87,11 @@ Core only, placed and routed with AMD Vivado 2023.2 for the Artix-7 `xc7a100tcsg
 
 | | |
 | :--- | :---: |
-| Clock (timing met) | @MHZ@ MHz |
-| LUTs | @LUT@ |
-| Registers | @FF@ |
-| DSP blocks | @DSP@ |
-| Block RAM | @BRAM@ |
+| Clock (timing met) | 105 MHz |
+| LUTs | 6,369 |
+| Registers | 2,509 |
+| DSP blocks | 8 |
+| Block RAM | 0 |
 
 ---
 
@@ -89,11 +99,11 @@ Core only, placed and routed with AMD Vivado 2023.2 for the Artix-7 `xc7a100tcsg
 
 | Method | Result |
 | :--- | :--- |
-| RISC-V architecture tests (`riscv-arch-test`, Sail reference) | **@ACT@** |
-| Random programs compared with Spike and a separate model of the DSP instructions, interrupts included | @SPIKE@ |
-| DSP instructions of the first QDSP, compared with its RTL | @OLD@ |
+| RISC-V architecture tests (`riscv-arch-test`, Sail reference) | **145 / 145** |
+| Random programs compared with Spike and a separate model of the DSP instructions, interrupts included | 25,500,000 instructions, 3,909,657 of them DSP, 0 differences |
+| DSP instructions of the first QDSP, compared with its RTL | 3,823,081 instructions, 0 differences |
 | Upstream `riscv-tests` | 76 / 78; the other two test triggers and memory protection |
-| Planted bugs | @PLANT@ |
+| Planted bugs | 83: 80 found, 3 without a wrong result |
 | Regression suite | 6 / 6 scripts |
 
 ---
