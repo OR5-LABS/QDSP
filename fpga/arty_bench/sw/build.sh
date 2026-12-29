@@ -24,7 +24,7 @@ dhrystone)
   $GCC -march=$ARCH -mabi=ilp32 $F -nostartfiles -fno-pic -I$D -DNUMBER_OF_RUNS=${IT:-500000} \
     -DCOMPILER_FLAGS="\"-march=$ARCH $F\"" -T $D/link.ld $D/start.S $D/dhry_1.c $D/dhry_2.c $D/dhry_port_arty.c -o $O/a.elf;;
 dsp)         # DSP kernels in plain C and with the DSP instructions (sw/dsp)
-  D=$A/sw/dhrystone; K=$A/sw/dsp; $GCC -march=$ARCH -mabi=ilp32 -O3 -funroll-loops $T -nostartfiles -fno-pic -Wa,-mno-relax -Wl,--no-relax -I$D -T $K/link.ld \
+  D=$A/sw/dhrystone; K=$A/sw/dsp; $GCC -march=$ARCH -mabi=ilp32 -O3 -funroll-loops $T -nostdlib -ffreestanding -fno-pic -Wa,-mno-relax -Wl,--no-relax -I$D -T $K/link.ld \
     $D/start.S $K/kernels_c.c $K/kernels_q.c $K/main.c $D/dhry_port_arty.c -lgcc -o $O/a.elf;;
 *) echo "unknown benchmark $B"; exit 1;;
 esac
