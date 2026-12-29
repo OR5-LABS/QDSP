@@ -147,7 +147,7 @@ struct Gen {
     u32 c = 10 + R(6); w(I(cnt, 0, 0, c, 0x13)); bool by = R(5) == 0; u32 at = 0;
     if (by) { a = pc; w(0x17 | 7 << 7); at = pc; w(0); w(0); w(0); w(0); w(0); } else { a = pc; w(0); }
     u32 body = pc, last = pc; for (u32 i = 0; i < nb; i++) { last = pc; if (R(2)) dspop(); else if (R(8) == 0 && i + 1 < nb) dspmem(); else if (R(12) == 0) branch(); else simple(); }
-    switch (R(9)) { case 0: last = pc; h(1 | 5 << 7 | 1 << 2); break; case 1: last = pc; w(Bt(R(2) ? 4 : 8, rs(), rs(), R(2))); w(0x13); break; case 2: last = pc; w(RR(0x7b, 6, 0, 0, rs(), rs())); break;
+    switch (R(11)) { case 9: { w(0x17 | 7 << 7); last = pc; w(I(8 + 4 * R(2), 7, 0, R(2) ? 1 : 0, 0x67)); w(0x13); break; } case 10: last = pc; w(Jt(R(2) ? 4 : 8, R(2) ? 1 : 0)); w(0x13); break; case 0: last = pc; h(1 | 5 << 7 | 1 << 2); break; case 1: last = pc; w(Bt(R(2) ? 4 : 8, rs(), rs(), R(2))); w(0x13); break; case 2: last = pc; w(RR(0x7b, 6, 0, 0, rs(), rs())); break;
       case 3: last = pc; w(I(R(64), 8, 2, rd(), 3)); break; case 4: last = pc; w(RR(0x2b, 2, 0, rd(), 0, 14)); break; case 5: last = pc; w(R(2) ? 0x100f : 0x73); break; default: break; }
     u32 e = pc;
     if (by) { pc = at; w(I(body - a, 7, 0, 7, 0x13)); w(RR(0x2b, 3, 0, 0, 7, 12)); w(I(last - body, 7, 0, 7, 0x13)); if (R(2)) { w(RR(0x2b, 3, 0, 0, 7, 13)); w(RR(0x2b, 3, 0, 0, c, 14)); } else { w(RR(0x2b, 3, 0, 0, c, 14)); w(RR(0x2b, 3, 0, 0, 7, 13)); } }

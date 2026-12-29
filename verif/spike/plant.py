@@ -59,7 +59,9 @@ B = [
  (D, "QADD saturates to the wrong side", "qov ? {qs[32], {31{!qs[32]}}}", "qs[32], {31{!qs[32]}}", "!qs[32], {31{qs[32]}}"),
  (D, "CLIP ignores negative values", "((~a & cm) != 32'd0)", "((~a & cm) != 32'd0)", "1'b0"),
  (D, "CLIPU keeps -2^n", "(c.opt ? 32'd0 : cm)", "32'd0", "cm"),
- (D, "ACS tie goes to the second path", "v = (c1 < c0);", "(c1 < c0)", "(c1 <= c0)"),
+ (D, "ACS tie goes to the second path", "lt = (s1[15:0] < s0[15:0]);", "(s1[15:0] < s0[15:0])", "(s1[15:0] <= s0[15:0])"),
+ (D, "ACS: first sum above the limit", "(s0[16] ? (s1[15:0] != 16'hFFFF) : lt);", "(s1[15:0] != 16'hFFFF)", "lt"),
+ (D, "ACS: both sums at the limit", "(s0[16] ? (s1[15:0] != 16'hFFFF) : lt);", "(s1[15:0] != 16'hFFFF)", "1'b1"),
  (D, "ACS metric wraps", "c1 = s1[15:0] | {16{s1[16]}};", "{16{s1[16]}}", "16'd0"),
  (D, "ACS2 halves exchanged", "c.acs2 ? {v1[15:0], v0[15:0]}", "{v1[15:0], v0[15:0]}", "{v0[15:0], v1[15:0]}"),
  (D, "decision bits exchanged", "vr1 <= {d_s1, vr1[31:1]};", "d_s1", "d_s0"),
@@ -93,7 +95,11 @@ if len(sys.argv) < 2:
     sys.exit()
 R = sys.argv[1] + "/"
 for i, (f, name, ctx, good, wrong) in enumerate(B):
-    s = open(R + f).read(); assert s.count(ctx) == 1, (i + 1, name, s.count(ctx)); assert ctx.count(good) >= 1, (i + 1, name)
+    s = open(R + f).read()
+    if i and B[i-1][2] == ctx and B[i-1][3] == good:                   # second bug in the same place
+        old = f"(qdsp_pkg::bug_n == {i} ? {B[i-1][4]} : {good})"; assert s.count(old) == 1, (i + 1, name)
+        open(R + f, "w").write(s.replace(old, f"(qdsp_pkg::bug_n == {i+1} ? {wrong} : {old})")); continue
+    assert s.count(ctx) == 1, (i + 1, name, s.count(ctx)); assert ctx.count(good) >= 1, (i + 1, name)
     if good.startswith("qs[32],") or good.startswith("d_p[63],"):      # inside braces: a whole concatenation
         new = ctx.replace("{" + good + "}", f"(qdsp_pkg::bug_n == {i+1} ? {{{wrong}}} : {{{good}}})", 1)
     elif good == "1'b0}": new = ctx.replace(good, f"(qdsp_pkg::bug_n == {i+1} && csr_wdata[0])}}", 1)
