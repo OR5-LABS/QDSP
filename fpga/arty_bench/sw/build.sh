@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sw/build.sh coremark|dhrystone|accel [-n iterations] [-f CLK_MHZ] [-a march] [-o out.mem]
+# sw/build.sh coremark|dhrystone|dsp [-n iterations] [-f CLK_MHZ] [-a march] [-o out.mem]
 # Published figures use xPack riscv-none-elf-gcc 14.2.0. CoreMark sources are the
 # unmodified EEMBC files (md5 checked here); only port/ is ours.
 set -euo pipefail
@@ -23,9 +23,9 @@ dhrystone)
   D=$A/sw/dhrystone; F="-O3 -fno-inline $T"
   $GCC -march=$ARCH -mabi=ilp32 $F -nostartfiles -fno-pic -I$D -DNUMBER_OF_RUNS=${IT:-500000} \
     -DCOMPILER_FLAGS="\"-march=$ARCH $F\"" -T $D/link.ld $D/start.S $D/dhry_1.c $D/dhry_2.c $D/dhry_port_arty.c -o $O/a.elf;;
-accel)       # kernels with and without the custom instructions (sw/accel/accel.c)
-  D=$A/sw/dhrystone; $GCC -march=$ARCH -mabi=ilp32 -O3 -funroll-loops -nostartfiles -fno-pic -I$D -T $D/link.ld \
-    $D/start.S $A/sw/accel/accel.c $D/dhry_port_arty.c -o $O/a.elf;;
+dsp)         # DSP kernels in plain C and with the DSP instructions (sw/dsp)
+  D=$A/sw/dhrystone; K=$A/sw/dsp; $GCC -march=$ARCH -mabi=ilp32 -O3 -funroll-loops $T -nostartfiles -fno-pic -Wa,-mno-relax -Wl,--no-relax -I$D -T $K/link.ld \
+    $D/start.S $K/kernels_c.c $K/kernels_q.c $K/main.c $D/dhry_port_arty.c -lgcc -o $O/a.elf;;
 *) echo "unknown benchmark $B"; exit 1;;
 esac
 ${GCC%gcc}objcopy -O binary -j .text -j .data $O/a.elf $O/a.bin

@@ -359,7 +359,7 @@ module qdsp_core
     endcase
   end
   wire csr_bad   = is_csr && (!x_csr_ok || (csr_wen && csr_num[11:10] == 2'b11));
-  wire csr_do    = x_v && csr_wen && !csr_bad && !x_hold && (csr_st == 2'd2);   // the write
+  wire csr_do    = x_v && csr_wen && legal && !csr_bad && !x_hold && (csr_st == 2'd2);   // the write
   wire exc_ill   = !legal || csr_bad;
   wire amo_mis   = is_amo && legal && (op1[1:0] != 2'b00);   // atomics must be aligned
   wire x_exc     = irq_now || ((exc_ill || is_ebreak || is_ecall || amo_mis) && !x_ebrk_dbg);
@@ -504,6 +504,7 @@ module qdsp_core
   // ==========================================================================
   logic [XLEN-1:0] w_pc, w_instr, w_opa, w_opb;
   logic            w_late1, w_late2;
+  logic            w_plain;                      // the result of X as it is
   logic            w_dspw;                       // the result comes from the DSP unit
   logic            w_load, w_mul, w_custom, w_mul_hi, w_unsigned;
   logic [1:0]      w_width;
@@ -542,6 +543,7 @@ module qdsp_core
       w_mul_hi   <= (funct3[1:0] != 2'b00);
       w_custom   <= is_custom && legal;
       w_dspw     <= is_custom && !d_ptr && !d_xrd;
+      w_plain    <= !(is_load || is_mul || is_amo || (is_custom && !d_xrd));
       w_ctl      <= x_ctl;
       w_acc      <= legal && !x_kill && x_go && (x_ctl.a0_we || x_ctl.a1_we || x_ctl.swr);
       w_slow2    <= x_ctl.slow && !d_xrd;
@@ -632,13 +634,9 @@ module qdsp_core
   // ==========================================================================
   // W : writeback and retirement
   // ==========================================================================
-  always_comb begin
-    if      (w_load)   w_val = ld_val;
-    else if (w_mul)    w_val = w_mul_hi ? mul_p[63:32] : mul_p[31:0];
-    else if (w_amo)    w_val = w_lr ? dmem_rdata : w_sc ? {31'd0, !w_sc_ok} : w0_q;
-    else if (w_dspw)   w_val = dsp_w;
-    else               w_val = w_alu;
-  end
+  wire [XLEN-1:0] amo_val = w_lr ? dmem_rdata : w_sc ? {31'd0, !w_sc_ok} : w0_q;
+  assign w_val = ({XLEN{w_load}} & ld_val) | ({XLEN{w_mul}} & (w_mul_hi ? mul_p[63:32] : mul_p[31:0])) |
+                 ({XLEN{w_amo}} & amo_val) | ({XLEN{w_dspw}} & dsp_w) | ({XLEN{w_plain}} & w_alu);
   wire w_done = w_valid && !w_busy;
 
   logic [XLEN-1:0] b_pc, b_instr;

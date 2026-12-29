@@ -114,7 +114,8 @@ package qdsp_pkg;
     logic       pm;                   // lane products instead of complex ones
     logic       sub_r, sub_i;         // real part: l*l - h*h; imaginary part: h*l - l*h
     logic       qmac, qclr, qset;
-    logic       r_acc32, r_flag, r_re, r_im, r_pair, r_q31, r_sel, r_state;
+    logic       r_acc32, r_flag, r_re, r_im, r_pair, r_sel, r_state;
+    logic       q31;                  // MULQ31
     logic       a0_we, a1_we;         // 64-bit accumulators
     logic       a_clr, a_neg, a_re, a_im, a_w, a_im1;
     logic       swr;                  // DSPWR to a register of the unit
@@ -154,18 +155,19 @@ package qdsp_pkg;
       dsp_ctl.r_re    = (f3 == 3'd6);
       dsp_ctl.r_im    = (f3 == 3'd7);
       dsp_ctl.padd    = (f3 == 3'd3);
-      dsp_ctl.slow    = (f3 != 3'd3);
+      dsp_ctl.slow    = (f3 != 3'd3) && (f3 != 3'd5);
     end
     if (mul) begin
       dsp_ctl.r_pair = (f3[1:0] != 2'd3);
-      dsp_ctl.r_q31  = (f3[1:0] == 2'd3);
+      dsp_ctl.q31    = (f3[1:0] == 2'd3);
+      dsp_ctl.r_sel  = dsp_ctl.q31; dsp_ctl.sat32 = dsp_ctl.q31;
       dsp_ctl.slow   = 1'b1;
     end
     if (c1 && f3 == 3'd1) begin
       dsp_ctl.r_sel = 1'b1; dsp_ctl.slow = 1'b1;
       dsp_ctl.round = i[26]; dsp_ctl.sat32 = i[27]; dsp_ctl.sat16 = i[28];
     end
-    dsp_ctl.r_state = c1 && f3 == 3'd2;
+    dsp_ctl.r_state = (c1 && f3 == 3'd2) || (c0 && g == 3'd0 && (f3 == 3'd1 || f3 == 3'd4));
     if (c1 && f3 == 3'd2) dsp_ctl.slow = 1'b1;
     dsp_ctl.swr     = c1 && f3 == 3'd3 && !i[23];
     if (c3) begin

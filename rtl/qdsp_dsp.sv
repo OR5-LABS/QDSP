@@ -68,7 +68,8 @@ module qdsp_dsp
   wire [31:0] ar = c.acs2 ? {v1[15:0], v0[15:0]} : {15'd0, v0};
 
   assign w_res = ({32{c.padd}} & {ru, rl}) | ({32{c.minmax16}} & mm16) | ({32{c.pack}} & pk) |
-                 ({32{c.minmax32}} & mm32) | ({32{c.qadd}} & qr) | ({32{c.clip}} & cr) | ({32{c.acs}} & ar);
+                 ({32{c.minmax32}} & mm32) | ({32{c.qadd}} & qr) | ({32{c.clip}} & cr) | ({32{c.acs}} & ar) |
+                 ({32{c.qset}} & a);
 
   // ==========================================================================
   // W -> B
@@ -87,15 +88,17 @@ module qdsp_dsp
   always_ff @(posedge clk) begin
     d_go <= go && !rst;
     d    <= c;
-    d_ix <= rs2f[2:0];
+    d_ix <= (c.r_acc32 || c.r_flag) ? {2'b00, c.r_flag} : rs2f[2:0];
     d_a  <= a;
     d_p  <= p64;
-    d_sh <= a_sh[64:1];
-    d_rb <= a_sh[0] && c.round;
+    // MULQ31 uses the same rounding and saturation: its product is shifted by 31
+    d_sh <= c.q31 ? {{31{p64[63]}}, p64[63:31]} : a_sh[64:1];
+    d_rb <= c.q31 ? p64[30] : (a_sh[0] && c.round);
     d_ov <= (c.padd && (ol || ou)) || (c.qadd && qov);
     d_s0 <= v0[16]; d_s1 <= v1[16];
-    m_ll <= al * bl;
-    m_hl <= ah * hl_b;                       // lane product h*h with pm
+    // half a unit of the last place for the rounding to Q15 is added inside the DSP blocks
+    m_ll <= al * bl   + $signed({17'd0, c.r_pair, 14'd0});
+    m_hl <= ah * hl_b + $signed({17'd0, c.r_pair, 14'd0});
     if (c.pm) begin m_hh <= '0; m_lh <= '0; end
     else      begin m_hh <= ah * bh; m_lh <= al * bh; end
   end
@@ -104,13 +107,14 @@ module qdsp_dsp
   // B
   // ==========================================================================
   // real and imaginary part (or the two lanes)
-  wire signed [33:0] re = 34'(m_ll) + (34'(m_hh) ^ {34{d.sub_r}}) + {33'd0, d.sub_r};
-  wire signed [33:0] im = 34'(m_hl) + (34'(m_lh) ^ {34{d.sub_i}}) + {33'd0, d.sub_i};
+  (* use_dsp = "no" *) wire signed [33:0] re;
+  (* use_dsp = "no" *) wire signed [33:0] im;
+  assign re = 34'(m_ll) + (34'(m_hh) ^ {34{d.sub_r}}) + {33'd0, d.sub_r};
+  assign im = 34'(m_hl) + (34'(m_lh) ^ {34{d.sub_i}}) + {33'd0, d.sub_i};
 
-  // ---- rounding to Q15 ----
-  function automatic logic [16:0] q15(input logic signed [33:0] v);      // {saturated, value}
-    logic signed [33:0] t; logic o;
-    t = v + 34'sd16384;
+  // ---- Q15: bits 30..15 of the rounded sum, limited to 16 bits ----
+  function automatic logic [16:0] q15(input logic signed [33:0] t);      // {saturated, value}
+    logic o;
     o = (t[33:30] != 4'h0) && (t[33:30] != 4'hF);
     q15 = {o, o ? {t[33], {15{!t[33]}}} : t[30:15]};
   endfunction
@@ -126,10 +130,6 @@ module qdsp_dsp
   wire        up_1 = (acc32[31] == m_lo[32]) ? h_m1 : acc32[31] ? h_0 : h_m2;    // ... is -1
   wire        m_ok = m_lo[31] ? up_1 : up_0;
   wire [31:0] m_r  = m_ok ? m_lo[31:0] : {d_p[63], {31{!d_p[63]}}};
-
-  // ---- 32 x 32 rounded to Q31: only -1 * -1 does not fit ----
-  wire        q31_o = (d_p[63:62] == 2'b01);
-  wire [31:0] q31_r = q31_o ? 32'h7FFF_FFFF : d_p[62:31] + {31'd0, d_p[30]};
 
   // ---- accumulator after the shift: round and saturate ----
   wire [33:0] s_lo  = {1'b0, d_sh[32:0]} + {33'd0, d_rb};       // bit 33: carry into the upper part
@@ -149,17 +149,14 @@ module qdsp_dsp
     3'd6: st = vr0;         3'd7: st = vr1;
   endcase
 
-  assign b_res = ({32{d.qmac}} & m_r) | ({32{d.r_acc32}} & acc32) | ({32{d.r_flag}} & {31'd0, flag}) |
-                 ({32{d.qset}} & d_a) | ({32{d.r_re}} & re[31:0]) | ({32{d.r_im}} & im[31:0]) |
-                 ({32{d.r_pair}} & {q_im[15:0], q_re[15:0]}) | ({32{d.r_q31}} & q31_r) |
-                 ({32{d.r_sel}} & s_r) | ({32{d.r_state}} & st);
+  assign b_res = ({32{d.qmac}} & m_r) | ({32{d.r_re}} & re[31:0]) | ({32{d.r_im}} & im[31:0]) |
+                 ({32{d.r_pair}} & {q_im[15:0], q_re[15:0]}) | ({32{d.r_sel}} & s_r) | ({32{d.r_state}} & st);
 
   // ---- 64-bit accumulators ----
   wire [63:0] e_re = {{30{re[33]}}, re}, e_im = {{30{im[33]}}, im};
   wire [63:0] add0 = ({64{d.a_re}} & e_re) | ({64{d.a_im}} & e_im) | ({64{d.a_w}} & d_p);
   wire [63:0] add1 = d.a_im1 ? e_im : add0;
-  wire        sat_now = d_ov || (d.qmac && !m_ok) || (d.r_pair && (q_re[16] || q_im[16])) || (d.r_q31 && q31_o) ||
-                        (d.r_sel && s_o);
+  wire        sat_now = d_ov || (d.qmac && !m_ok) || (d.r_pair && (q_re[16] || q_im[16])) || (d.r_sel && s_o);
   always_ff @(posedge clk) begin
     if (rst) begin
       acc0 <= '0; acc1 <= '0; acc32 <= '0; flag <= 1'b0; vr0 <= '0; vr1 <= '0;
