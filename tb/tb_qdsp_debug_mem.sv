@@ -4,12 +4,11 @@
 // While qdsp_core is halted in debug mode, the abstract-command interface
 // hijacks regfile read port 1 (rs1), so every address the datapath derives from
 // rs1 is bogus. The core must therefore drive NO data-memory access at all
-// while dbg_halted is high, and the instruction that was in EX at the halt must
-// commit its memory effect exactly once, after the resume.
+// while dbg_halted is high. Instructions that were already issued finish their
+// memory accesses before the core reports the halt.
 //
-// Two instruction shapes can be sitting in EX at a halt with a memory write
-// still owed, because their access takes two beats and only the second beat is
-// an advancing cycle (the only kind of cycle a halt may be entered on):
+// Two instruction shapes need more than one memory beat, so a halt request can
+// arrive while a write is still to come:
 //   (A) AMOADD.W — the read-modify-write store beat;
 //   (B) a word store at a misaligned address — the high-word beat.
 // Each is run as a tight loop and halted at 16 different phases so both beats
@@ -18,7 +17,7 @@
 //   2. the target DRAM word does not change while halted;
 //   3. the core resumes and the loop makes progress again.
 //
-//   iverilog -g2012 -DRISCV_DEBUG ... ; vvp sim/tb_qdsp_debug_mem
+//   run_debug.sh builds and runs it with Verilator
 // ============================================================================
 `timescale 1ns/1ps
 

@@ -32,7 +32,7 @@ multiply-accumulate loses no cycle. Operands in X wait one cycle after a load, l
 
 ## Accumulators and rounding
 
-- `A0` and `A1` have 64 bits and wrap; 2^33 products of two 16-bit numbers fit.
+- `A0` and `A1` have 64 bits and wrap; just under 2^33 products of two 16-bit numbers always fit.
 - `RDACC` shifts in W and rounds and saturates in B. It adds half of the last place (2^(n-1)) before the
   shift, so ties go up. `MULQ31` uses the same rounding and saturation.
 - For products in Q15 half of the last place is added inside the DSP blocks.
@@ -62,7 +62,7 @@ Registers: `LSTART`, `LLAST` (address of the last instruction), `LCOUNT` (passes
 - A branch, a jump, `MRET`, `LOOP` or a write of the loop registers as the last instruction ignores the loop.
 - A trap or interrupt on the last instruction does not count as a pass. A handler that uses a loop
   itself has to save the three registers.
-- There is one level. Outer loops use ordinary branches.
+- The hardware loop is the innermost loop; outer loops use ordinary branches.
 
 For full speed, put 32-bit instructions at the start of the body and align it to 4 bytes.
 
@@ -89,11 +89,9 @@ has started.
 
 The kernels in `fpga/arty_bench/sw/dsp` use the accumulating forms `MACD`, `CMAC`, `CMACC` and `MACW`, `RDACC`, the
 Q15 and Q31 products, the halving butterflies, `PACKLL`, `PACKLH`, `PACKHH`, `PMIN16`, `PMAX16`, `MAX`, `ACS`,
-`ACS2`, the pointers and the loop. The others share the hardware of these and complete the set for
+`ACS2`, the pointers and the loop. The others share the hardware of these and are for further
 fixed-point code: `CMULCQ15` (inverse transforms), `MSUD`, `MACDS`, `MACX`, `MACXS`, `PSUB16`, `PACKHL`,
 `QADD`, `QSUB`, `MIN`, `CLIP`, `CLIPU`. The nine instructions of the first QDSP are kept.
-Left out, because no kernel gained from them: circular and bit-reversed addressing, a second
-loop level.
 
 ## Differences from the first QDSP
 
@@ -119,3 +117,12 @@ The first version (two phases, 50 MHz, no CSRs) is in the history of this reposi
 | `IRQ_EN` | 1 | timer, software and external interrupt; with 0 `mie` reads zero |
 | `BPRED` | 1 | branch prediction; the hardware loop works without it |
 | `BHT_BITS`, `BTB_BITS`, `BTB_TAG` | 8, 7, 0 | size of the predictor; tag 0 = whole address |
+
+## Memory map of the simulation SoC
+
+| Address | Use |
+|---|---|
+| `0x0000_0000` | instruction memory, 32 KB |
+| `0x8000_0000` | data memory, 32 KB |
+| `0x2000_0000` | `tohost`: result of a test program |
+| `0x2000_0010` | interrupt lines {external, software, timer} |

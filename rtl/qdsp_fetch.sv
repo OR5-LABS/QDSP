@@ -138,7 +138,7 @@ module qdsp_fetch
   end else begin : g_norvc
     assign c_instr32 = 32'd0; assign c_comp = 1'b0; assign c_illegal = 1'b0;
   end endgenerate
-  // 16-bit codes of Zcb are not part of this core: they trap like every other code that does not exist
+  // 16-bit codes of Zcb trap like every other code that does not exist
   wire [15:0] h16  = pc[1] ? imem_rdata[31:16] : imem_rdata[15:0];
   wire        c_no = c_illegal || (h16[1:0] == 2'b00 && h16[15:13] == 3'b100) || (h16[1:0] == 2'b01 && h16[15:10] == 6'b100111);
   wire lo_comp = RVC && (imem_rdata[1:0]   != 2'b11);

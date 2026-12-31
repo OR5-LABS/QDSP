@@ -1,8 +1,9 @@
-# Certification tests for QDSP
+# Verification of QDSP
+
+## RISC-V architecture tests
 
 Runs the RISC-V Architectural Certification Tests on the RTL in simulation. The tests check
-themselves; their expected values come from the Sail reference model. They are directed tests,
-not a full verification. Results are in `results/`, each with the commit it belongs to.
+themselves; their expected values come from the Sail reference model. They are directed tests.
 
 | Path | Purpose |
 |---|---|
@@ -22,7 +23,7 @@ python3 verif/act/mkconfig.py $ACT $W/cfg <gcc prefix> <sail_riscv_sim>      # a
 verif/act/run.sh $W/vt/obj/vtop $W/actwork/qdsp/elfs $W/results
 ```
 
-The DSP instructions have no tests in this suite.
+The DSP instructions are compared with a separate model, below.
 
 ## Random programs against Spike
 

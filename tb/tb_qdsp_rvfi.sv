@@ -1,10 +1,9 @@
 // ============================================================================
-// tb_qdsp_rvfi.sv — self-checking RVFI testbench for the DISTINCT QDSP core.
-//   iverilog -g2012 -DRISCV_FORMAL ... ; vvp sim/tb_qdsp_rvfi +IMEM=<hex>
+// tb_qdsp_rvfi.sv — self-checking RVFI testbench for the QDSP core.
+//   run_rvfi.sh builds and runs it with Verilator: sim/tb_qdsp_rvfi +IMEM=<hex>
 //
-// QDSP commits exactly one architectural instruction per `advance` (its
-// multi-cycle muldiv / load-wait / misaligned-beat / RVC-straddle cycles are
-// all NON-advancing), so a single RVFI channel is exact. This TB references the
+// QDSP retires at most one instruction per cycle, so a single RVFI channel is
+// enough. This TB references the
 // core's RVFI port hierarchically (dut.u_core.rvfi_*), exactly like
 // tb_three_sipp_esr_rvfi / tb_three_sipp_em_rvfi do, and asserts the core riscv-formal
 // invariants over a real program run (qdsp_smoke):

@@ -54,3 +54,5 @@ sw/vivado*
 sw/firmware.mem
 /build/
 
+# Output of test and benchmark runs
+results/

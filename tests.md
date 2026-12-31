@@ -1,25 +1,26 @@
-# Verification and test report: QDSP
-
-QDSP is a single-issue, in-order RV32IMAC core with Zicsr, Zifencei, Zicntr and DSP instructions, machine
-mode only. All results below belong to RTL commit `a1d6732`, where nothing else is stated. Simulator: Verilator 5.036.
+# Test report: QDSP
 
 ## 1. Summary
 
-| Method | Result |
-| :--- | :--- |
-| RISC-V architecture tests (`riscv-arch-test` `ff048d2`, Sail 0.17.1 reference), with interrupts | **145 / 145** |
-| The same for the core built without interrupts (`IRQ_EN = 0`) | **145 / 145** |
-| Random programs compared with Spike and a separate DSP model | 25,500,000 instructions, 3,909,657 of them DSP, 0 differences |
-| DSP instructions of the first QDSP, compared with its RTL | 3,823,081 instructions, 0 differences |
-| Upstream `riscv-tests` (`d11abcf`) | 76 / 78, the other two test features this core does not have |
-| Repository regression (`run_tests.sh`) | 6 / 6 scripts, also with Verilator 5.020 and GCC 13.2 |
-| Planted bugs | 83: 80 found, 3 without a wrong result |
-| DSP kernels, CoreMark, Dhrystone | section 6 |
+RTL under test: commit `a1d6732`; later commits change comments only. Simulator: Verilator 5.036. Compiler: GCC 14.2.0 for benchmarks, GCC 15.2.0 for the architecture tests.
+
+| Test | What it checks | Amount | Result | Section |
+| :--- | :--- | :--- | :--- | :---: |
+| Repository regression | All parts, short | 6 scripts | 6 / 6 | [2](#2-repository-regression) |
+| Directed tests | One subject per program | 21 programs | 21 / 21 | [3](#3-directed-tests) |
+| RISC-V architecture tests | Base instructions, CSRs, traps, interrupts | 145 programs, 2 configurations | 145 / 145 each | [4](#4-risc-v-architecture-tests) |
+| Random programs against Spike and a DSP model | Every retired instruction and all DSP state | 25,500,000 instructions | 0 differences | [5](#5-random-programs) |
+| First QDSP against this core | The nine DSP instructions of both | 3,823,081 instructions | 0 differences | [5](#5-random-programs) |
+| Upstream `riscv-tests` | Basic function of every instruction | 78 programs, 2 configurations | 76 / 78 each | [6](#6-upstream-riscv-tests) |
+| Debug halts | No instruction lost or repeated | 964,934 halts | 0 failures | [7](#7-debug-halts) |
+| DSP kernels | Results and cycles | 12 results | 12 correct | [8](#8-dsp-kernels) |
+| Instruction codes | Decoder, every 32-bit and 16-bit code | 2<sup>30</sup> + all 16-bit codes | 0 errors | [9](#9-all-instruction-codes) |
+| Planted bugs | Quality of the random comparison | 83 | 80 found, 3 without a wrong result | [10](#10-planted-bugs) |
+| CoreMark, Dhrystone on the board | Speed | 2 programs | validated | [11](#11-board) |
 
 ## 2. Repository regression
 
-`run_tests.sh` compares the exit code and the number of PASS and FAIL lines of every script with
-`tests/expected.txt`.
+`run_tests.sh` compares the exit code and the number of PASS and FAIL lines of every script with [tests/expected.txt](tests/expected.txt).
 
 | Script | What it checks | PASS lines | Expected FAIL lines |
 | :--- | :--- | :---: | :---: |
@@ -28,7 +29,13 @@ mode only. All results below belong to RTL commit `a1d6732`, where nothing else 
 | `run_dsp.sh` | All DSP kernels in plain C and with DSP instructions against the reference; speed of the hardware loop | 2 | 0 |
 | `run_debug.sh` | Halt, register read and write, resume, no memory traffic while halted, and a negative control that must fail | 2 | 2 |
 | `run_rvfi.sh` | Consistency of the retirement trace | 1 | 0 |
-| `run_directed.sh` | Directed programs, below | 21 | 0 |
+| `run_directed.sh` | Directed programs, section 3 | 21 | 0 |
+
+All six scripts pass.
+
+## 3. Directed tests
+
+Programs in `sw/directed/`, run by `run_directed.sh`. All 21 pass.
 
 | Directed program | Checks |
 | :--- | :--- |
@@ -44,63 +51,101 @@ mode only. All results below belong to RTL commit `a1d6732`, where nothing else 
 | `ret_align`, `wfi`, `hint` | Calls and returns at every halfword position; legal hints |
 | `halt_stress` | Debug halts at random moments neither drop nor repeat an instruction |
 
-## 3. RISC-V architecture tests
+## 4. RISC-V architecture tests
 
-Every test compares its results with values computed by the Sail RISC-V model.
+Suite: `riscv-arch-test` at `ff048d2`; every program compares its results with values computed by the Sail RISC-V model 0.17.1. Description of the core:
+[verif/act/mkconfig.py](verif/act/mkconfig.py). Two configurations: with interrupts (`IRQ_EN = 1`, default) and without.
+
+| Group | IRQ_EN = 1 | IRQ_EN = 0 |
+| :--- | :---: | :---: |
+| I | 39 / 39 | 39 / 39 |
+| M | 8 / 8 | 8 / 8 |
+| Zmmul | 4 / 4 | 4 / 4 |
+| Zaamo | 9 / 9 | 9 / 9 |
+| Zalrsc | 2 / 2 | 2 / 2 |
+| Zca | 26 / 26 | 26 / 26 |
+| Zicsr | 6 / 6 | 6 / 6 |
+| Zicntr | 2 / 2 | 2 / 2 |
+| Zifencei | 1 / 1 | 1 / 1 |
+| Exceptions | 7 / 7 | 7 / 7 |
+| Machine-mode CSRs and trap return (Sm) | 29 / 29 | 29 / 29 |
+| Interrupts | 12 / 12 | 12 / 12 |
+| **Total** | **145 / 145** | **145 / 145** |
+
+Setup: [verif/README.md](verif/README.md).
+
+## 5. Random programs
+
+### Against Spike and a DSP model
+
+Random programs run at the same time on the RTL and on Spike (`7d673bd`). The DSP instructions are executed by a separate program
+([verif/spike/dspref.h](verif/spike/dspref.h)), written from the instruction list and not from the RTL, on Spike's registers and memory.
+
+| Item | Content |
+| :--- | :--- |
+| Compared for every instruction | Address, encoding, trap, register result, stored words, source registers, next address, seven CSRs, `minstret`, all 15 DSP state registers |
+| Compared for every program | Memory at the end |
+| Generator | DSP instructions with values at the limits, pointers at any alignment, hardware loops with any last instruction, compressed code, misaligned accesses, atomics, traps, CSR accesses, codes that do not exist, self-modifying code with `FENCE.I` |
+| Interrupts | Timer, software and external at random; one seed in four without. An enabled interrupt has to be taken at once |
+| Seed | 10,000 instructions |
+
+| Seeds | Target buffer | Instructions | DSP instructions | Loop jumps | Traps | Interrupts | Differences |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | :---: |
+| 100000 to 100549 | 128 entries | 5,500,000 | 855,986 | 80,950 | 115,839 | 283,810 | 0 |
+| 100550 to 101099 | 128 entries | 5,500,000 | 847,768 | 78,593 | 113,990 | 291,023 | 0 |
+| 101100 to 101649 | 128 entries | 5,500,000 | 866,897 | 80,353 | 113,779 | 281,931 | 0 |
+| 200000 to 200449 | 8 entries, 2-bit tag | 4,500,000 | 670,831 | 59,539 | 92,240 | 275,587 | 0 |
+| 200450 to 200899 | 8 entries, 2-bit tag | 4,500,000 | 668,175 | 61,974 | 93,133 | 277,627 | 0 |
+| **Total** | | **25,500,000** | **3,909,657** | **361,409** | **528,981** | **1,409,978** | **0** |
+
+The 8-entry target buffer makes entries of different instructions collide. All 204 DSP codes were executed, each at least 171 times. 523,513 interrupts
+arrived while a hardware loop was active; 1,214,015 came directly after the CSR write or `MRET` that enables them.
+
+Differences that the specification allows, each counted by the bench: `SC.W` fails after another store of the same hart; misaligned atomics raise the misaligned exception; `mtvec` has
+direct mode; `marchid`, `mcycle`, `mip`, `misa.X` and the event counters have their own values.
+
+### Against the first QDSP
+
+The nine DSP instructions of the first version, mixed with loads, stores, multiplies and additions, run on its RTL (commit `1b519b0`) and on this one:
+800 programs, 6,572,699 register writes and stores compared, 0 differences.
+
+| `QMAC` | `QRDACC` | `QCLR` | `PADD16` | `QRDSAT` | `QSETACC` | `CMULR` | `CMULI` | `ACS` |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 743,473 | 425,043 | 106,384 | 423,456 | 425,250 | 425,880 | 424,203 | 424,891 | 424,501 |
+
+## 6. Upstream riscv-tests
+
+`riscv-tests` at `d11abcf`, with `IRQ_EN = 1` and `IRQ_EN = 0`, same result.
 
 | Group | Passed |
 | :--- | :---: |
-| I | 39 / 39 |
-| M, Zmmul | 12 / 12 |
-| Zaamo, Zalrsc | 11 / 11 |
-| Zca | 26 / 26 |
-| Zicsr, Zicntr, Zifencei | 9 / 9 |
-| Exceptions | 7 / 7 |
-| Machine-mode CSRs and trap return (Sm) | 29 / 29 |
-| Interrupts | 12 / 12 |
-| **Total** | **145 / 145** |
+| `rv32ui` | 43 / 43 |
+| `rv32um` | 8 / 8 |
+| `rv32ua` | 10 / 10 |
+| `rv32uc` | 1 / 1 |
+| `rv32mi` | 14 / 16 |
+| **Total** | **76 / 78** |
 
-The DSP instructions are not part of this suite. Setup: [verif/](verif/). Full result:
-[verif/results/verification_a1d6732.txt](verif/results/verification_a1d6732.txt).
-
-## 4. Comparison with Spike and with the first QDSP
-
-Random programs run at the same time on the RTL and on Spike (`7d673bd`). Spike does not know the DSP
-instructions; a separate program ([verif/spike/dspref.h](verif/spike/dspref.h)), written from the instruction list
-and not from the RTL, executes them on Spike's registers and memory. Every retired instruction is compared: address,
-encoding, trap, register result, stored words, next address, seven CSRs, `minstret`, and all 15 DSP state registers.
-
-| Run | Target buffer | Instructions | DSP instructions | Loop jumps | Interrupts | Differences |
-| :--- | :--- | ---: | ---: | ---: | ---: | :---: |
-| Seeds 100000 to 101649 | 128 entries | 16,500,000 | 2,570,651 | 239,896 | 856,764 | 0 |
-| Seeds 200000 to 200899 | 8 entries, 2-bit tag, so that entries collide | 9,000,000 | 1,339,006 | 121,513 | 553,214 | 0 |
-
-An `SC.W` after another store of the same hart may fail in the core and succeed in Spike; the
-specification allows both, and the bench counts these cases.
-
-**First QDSP.** Its nine DSP instructions, mixed with loads, stores, multiplies and additions, run on its RTL
-(commit `1b519b0`) and on this one. 3,823,081 DSP instructions in 800 programs, 6,572,699 register writes and stores compared, 0 differences.
-
-**Planted bugs.** 83 errors were put into copies of the RTL, one at a time: bypasses, waiting, pointers, hardware loop, rounding, saturation, accumulators, Viterbi, fetch, CSRs, interrupts, divide. The random programs found 80. 3 do not give a wrong result:
-
-| Not found | Reason |
+| Program | Reason |
 | :--- | :--- |
-| loop prediction not checked | a safeguard: X and the fetch unit count the same passes, so the check has nothing to correct. Planted together with "count ahead not loaded", it gives wrong results and is found |
-| count ahead not loaded after a redirect | X corrects the prediction; measured cost 2 cycles for each loop end |
-| count ahead one too long | X corrects the prediction; measured cost 2 cycles for each loop end |
+| `rv32mi/breakpoint` | Tests the trigger registers, an optional extension |
+| `rv32mi/pmpaddr` | Tests physical memory protection, an optional extension |
 
-## 5. Upstream riscv-tests
+## 7. Debug halts
 
-76 of 78 pass (`rv32ui`, `rv32um`, `rv32ua`, `rv32uc`, `rv32mi`).
+`tb/tb_qdsp_halt.sv` halts and resumes the core at random moments while a self-checking program runs. Two programs, 200 patterns each.
 
-| Test | Reason |
+| Program | Content |
 | :--- | :--- |
-| `rv32mi/breakpoint` | Tests trigger registers, which this core does not have |
-| `rv32mi/pmpaddr` | Tests physical memory protection, which this core does not have |
+| `halt_stress` | Atomics, multiplies, divides, calls, traps, misaligned accesses |
+| `dsp_irq_halt` | DSP code with a hardware loop and 300 interrupts |
 
-## 6. Benchmarks
+964,934 halts, 0 failures.
 
-Digilent Arty A7-100T at 105 MHz, code and data in on-chip block RAM, xPack GCC 14.2.0, `-march=rv32im_zicsr`.
+## 8. DSP kernels
+
+Digilent Arty A7-100T at 105 MHz, code and data in block RAM. Plain C (`-O3 -funroll-loops`) and DSP version are in one program and use the same data; every kernel
+runs three times and the last run counts.
 
 | Kernel | Plain C, cycles | DSP instructions, cycles | Gain |
 | :--- | ---: | ---: | :---: |
@@ -116,40 +161,102 @@ Digilent Arty A7-100T at 105 MHz, code and data in on-chip block RAM, xPack GCC 
 | Viterbi, K = 7, 262 steps, only `ACS` of the first QDSP | 199,959 | 114,305 | **1.75×** |
 | Viterbi, K = 7, 262 steps, with `ACS2` | 199,959 | 41,463 | **4.82×** |
 
-| Benchmark | Run | Cycles | Time from cycles | Score |
-| :--- | :--- | ---: | ---: | :--- |
-| CoreMark 1.0 | 5,250 iterations, CRCs correct | 1,405,494,200 | 13.39 s | **3.735 CoreMark/MHz** (392.2 CoreMark) |
-| Dhrystone 2.1 | 2,100,000 runs | 693,000,087 | 6.60 s | **1.724 DMIPS/MHz** (181.1 DMIPS) |
+The expected results come from [gen.py](fpga/arty_bench/sw/dsp/gen.py), which computes them from the definitions. The FFT is also compared with a
+floating-point transform (57.6 dB). The decoder returns the 256 bits that were sent, with 25 of the 524 received code bits wrong. The board
+prints `DSP: PASS (0 wrong of 12)`.
 
-Plain C and DSP versions are in one program and use the same data; every kernel runs three times and the last run counts.
-The expected results come from [gen.py](fpga/arty_bench/sw/dsp/gen.py), which computes them from the definitions; the FFT is also compared with
-a floating-point transform (57.6 dB), and the decoder has to return the 256 bits that were sent although 25 of the 524 received
-code bits are wrong. The cycle counts of the simulated SoC are the same, except for 2 cycles in one plain C kernel.
-Board logs: [fpga/arty_bench/results/](fpga/arty_bench/results/).
-The first QDSP reached 2.45 CoreMark/MHz and 0.977 DMIPS/MHz at 50 MHz (short runs).
+In simulation the cycle counts are the same, except 9,811 instead of 9,809 for the two biquads in plain C.
 
-## 7. FPGA implementation
+## 9. All instruction codes
 
-AMD Vivado 2023.2, `xc7a100tcsg324-1`, complete benchmark SoC with block RAM, after place and route, timing met: worst setup slack
-+0.353 ns, worst hold slack +0.089 ns at 105 MHz. Core only:
+Every 32-bit code and every 16-bit code goes through the decode logic; the illegal-instruction signal is compared with a reference made from
+`riscv-opcodes` and checked against Spike. Codes that wrongly execute: 0. Codes that wrongly trap: 0.
 
-| Resource | Used |
-| :--- | ---: |
-| LUTs | 6,369 (6,131 logic, 238 memory) |
-| Registers | 2,509 |
-| DSP blocks | 8 |
-| Block RAM | 0 |
+## 10. Planted bugs
 
-The first QDSP needed 2,785 LUTs and 19 DSP blocks (synthesis of the core alone) and ran at 50 MHz.
+83 bugs, one at a time in a copy of the RTL ([verif/spike/plant.py](verif/spike/plant.py)). The random programs of section 5 have to find them.
 
-## 8. Reproducing the results
+| Area | Planted | Found | Bugs found |
+| :--- | ---: | ---: | :--- |
+| Bypasses and waiting | 10 | 10 | bypass W to rs1 missing; bypass W to rs2 missing; bypass B to rs1 missing; bypass B to rs2 missing; RDACC does not wait for the accumulator; DSP unit does not wait for a result of B; X does not wait for a DSP result of W; late operand 1 not taken from B; late operand 2 not taken from B; late operand lost in a crossing access |
+| CSRs, traps, interrupts | 11 | 11 | illegal CSR code writes the CSR; write to a read-only CSR does not trap; CSR write leaves X one cycle early; interrupt taken inside a CSR instruction; memory accessed although an interrupt is taken; wrong interrupt cause; mcause without the interrupt bit; mtval not zero for an interrupt; MRET does not restore the enable bit; timer before software interrupt; mepc keeps bit 0 |
+| Legality of codes | 5 | 5 | ECALL with a register field executes; a trapped DSP instruction changes state; legality of a DSP code across two words; Zcb codes execute; unknown CSR does not trap |
+| Hardware loop | 11 | 8 | a branch at the loop end counts a pass; a jump at the loop end counts a pass; loop: one pass too many; a killed instruction counts a pass; loop target after a wrong prediction; new loop registers without a flush; loop end compared without the halfword bit; half instruction kept over a loop jump |
+| Pointers | 7 | 7 | a killed access moves the pointer; wrong pointer step of a MAC with load; SPWR takes the pointer from rs1; SPH stores a word; byte lanes of a pointer access; DSPRD of LLAST; LPH not sign-extended |
+| Packed arithmetic, clip | 8 | 8 | carry of the subtraction, low lane; halving add rounds up; flag misses the upper lane; packed minimum unsigned; PACKLH takes the wrong half; QADD saturates to the wrong side; CLIP ignores negative values; CLIPU keeps -2^n |
+| Viterbi | 6 | 6 | ACS tie goes to the second path; ACS: first sum above the limit; ACS: both sums at the limit; ACS metric wraps; ACS2 halves exchanged; decision bits exchanged |
+| Products and accumulators | 19 | 19 | signs of the 32x32 product; rounding constant missing, real part; lane product uses the wrong half; imaginary part added instead of subtracted; Q15 saturation checks one bit too few; QMAC: borrow case of the saturation; QMAC: carry case of the saturation; QMAC saturates to the wrong side; RDACC: carry of the rounding; RDACC: 16-bit limit; RDACC: shift without sign; MULQ31 rounds with the wrong bit; start from zero ignored for A1; MSUD: carry; CMAC: A1 takes the real part; QSETACC keeps the flag; RDACC does not set the flag; DSPWR to A1 high; QRDACC reads the state named by rs2 |
+| Base instructions | 6 | 6 | SC always succeeds; halfword across two words; remainder has the sign of the divisor; overflow of the division; SRA shifts in zeros; SLTU compares signed |
+| **Total** | **83** | **80** | |
+
+The other three do not give a wrong result:
+
+| Bug | Reason |
+| :--- | :--- |
+| loop prediction not checked | X and the fetch unit count the same passes; planted together with "count ahead not loaded" it is found |
+| count ahead not loaded after a redirect | X corrects the prediction; costs 2 cycles for each loop end |
+| count ahead one too long | X corrects the prediction; costs 2 cycles for each loop end |
+
+**Negative controls.** `run_debug.sh` leaves out one debug write and has to fail; the `NEGCTL` option of the trace checker corrupts one expectation at a time.
+
+## 11. Board
+
+Digilent Arty A7-100T at 105 MHz, code and data in block RAM, xPack GCC 14.2.0, `-march=rv32im_zicsr`. `bench.sh` programs the board and shows its report.
+
+| Benchmark | Run | Cycles | Time | Check | Score |
+| :--- | :--- | ---: | ---: | :--- | :--- |
+| CoreMark 1.0 | 5,250 iterations | 1,405,494,200 | 13.39 s | CRCs correct | **3.735 CoreMark/MHz** (392.2 CoreMark) |
+| Dhrystone 2.1 | 2,100,000 runs | 693,000,087 | 6.60 s | final values correct | **1.725 DMIPS/MHz** (181.1 DMIPS) |
+
+The scores are computed from the cycle counts and rounded.
+CoreMark: `-O3 -funroll-all-loops -finline-limit=10000 --param max-inline-insns-auto=200 -mbranch-cost=1 -fno-code-hoisting -fno-if-conversion2`.
+Dhrystone: `-O3 -fno-inline -mbranch-cost=1 -fno-code-hoisting -fno-if-conversion2`.
+
+The first QDSP (commit `1b519b0`) reached 2.45 CoreMark/MHz with 10 iterations and 0.977 DMIPS/MHz with 1,000 runs at 50 MHz.
+
+## 12. FPGA implementation
+
+AMD Vivado 2023.2, `xc7a100tcsg324-1`, 105 MHz, after place and route: setup slack +0.353 ns, hold slack +0.089 ns.
+
+| Part | LUTs | Registers | DSP blocks |
+| :--- | ---: | ---: | ---: |
+| **Core** | **6,369** (6,131 logic, 238 memory) | **2,509** | **8** |
+| Fetch, prediction, hardware loop | 3,204 | 507 | 0 |
+| DSP unit | 1,661 | 546 | 4 |
+| Divider | 429 | 236 | 0 |
+| CSRs | 209 | 571 | 0 |
+| Decode, execute, multiplier | 758 | 649 | 4 |
+
+The core uses no block RAM. The first QDSP needed 2,785 LUTs and 19 DSP blocks (synthesis of the core alone).
+
+## 13. Tool versions
+
+| Round | Verilator | GCC | Result |
+| :--- | :--- | :--- | :--- |
+| Main round, sections 2 to 10 | 5.036 | 14.2.0; architecture tests 15.2.0 | as above |
+| Regression with the versions of the GitHub workflow, commit `0ed1176` | 5.020 | 13.2 | 6 / 6 scripts |
+| GitHub Actions, commit `0ed1176` | 5.020 | 13.2 | pass |
+
+## 14. Errors found and fixed
+
+Found by the random comparison during development, before `a1d6732`:
+
+| Error | Now |
+| :--- | :--- |
+| A CSR instruction with `funct3` = 4 wrote the CSR | illegal instruction |
+| 16-bit codes of Zcb executed | illegal instruction |
+
+## 15. Reproducing the results
 
 ```bash
-./run_tests.sh                                 # section 2, needs Verilator and a RISC-V GCC
-fpga/arty_bench/sw/build.sh dsp -o dsp.mem && fpga/arty_bench/sim.sh dsp.mem     # kernels in simulation
-fpga/arty_bench/bench.sh -b dsp -f 105          # kernels on the board
-fpga/arty_bench/bench.sh -f 105                 # CoreMark on the board
-fpga/arty_bench/bench.sh -b dhrystone -f 105    # Dhrystone on the board
+./run_tests.sh                                    # sections 2 and 3
+fpga/arty_bench/sw/build.sh dsp -o dsp.mem && fpga/arty_bench/sim.sh dsp.mem   # section 8, simulation
+fpga/arty_bench/bench.sh -b dsp -f 105            # section 8, board
+fpga/arty_bench/bench.sh -f 105                   # CoreMark on the board
+fpga/arty_bench/bench.sh -b dhrystone -f 105      # Dhrystone on the board
+verif/spike/run.sh   <spike source> <spike build> build/spike 100000 550 10000   # section 5
+verif/spike/plant.sh <spike source> <spike build> build/plant 4                  # section 10
+verif/oldcore/run.sh build/old 101000 200         # first QDSP against this core
 ```
 
-The other tests are described in [verif/README.md](verif/README.md).
+Architecture tests: [verif/README.md](verif/README.md).

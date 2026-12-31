@@ -1,10 +1,9 @@
 // ============================================================================
-// tb_qdsp_debug.sv — self-checking RISC-V Debug-Module testbench for the
-// DISTINCT QDSP DSP core. Unlike the pipelined Three-SIPP-ESR family top (full JTAG
-// TAP + DMI + system-bus), QDSP exposes a DIRECT DMI-style abstract-command
+// tb_qdsp_debug.sv — self-checking testbench for the debug port of the
+// QDSP core, a direct halt / resume / register access
 // port set on qdsp_core (dbg_haltreq/resumereq/halted + abstract GPR
-// read/write + dpc). This TB drives those ports at the core level and proves a
-// minimal-but-REAL debug flow end to end:
+// read/write + dpc). This TB drives those ports at the core level and checks a
+// debug flow end to end:
 //
 //   1. haltreq mid-run  -> core halts at an instruction boundary (dbg_halted),
 //      saves the current PC to dpc (dpc lands on a loop instruction, sane);
@@ -22,7 +21,7 @@
 // memory check MUST fail — proving the check actually depends on the debug
 // write. Healthy build: NEGCTL=0 -> DEBUG: PASS ; NEGCTL=1 -> DEBUG: FAIL.
 //
-//   iverilog -g2012 -DRISCV_DEBUG ... ; vvp sim/tb_qdsp_debug [+NEGCTL=1]
+//   run_debug.sh builds and runs it with Verilator
 // ============================================================================
 `timescale 1ns/1ps
 

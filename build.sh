@@ -17,7 +17,7 @@ mkdir -p sim programs/build
 "$OBJCOPY" -O binary -j .text programs/build/qdsp_smoke.elf programs/build/qdsp_smoke.bin
 "$PYTHON" shared/sw/bin2hex.py programs/build/qdsp_smoke.bin programs/build/qdsp_smoke.hex
 
-echo "Building QDSP SoC (distinct qdsp_core + in-pipeline DSP ISA)..."
+echo "Building QDSP SoC (qdsp_core with DSP instructions)..."
 ivl_build sim/tb_qdsp -g2012 -I "$G" -I rtl \
   $QDSP_RTL rtl/qdsp_soc.sv tb/tb_qdsp.sv
 

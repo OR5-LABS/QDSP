@@ -1,7 +1,7 @@
-# qdsp_smoke.S — functional smoke for the DISTINCT QDSP DSP core.
+# qdsp_smoke.S — functional smoke test for the QDSP core.
 #
-# Exercises the OWN qdsp_core pipeline: RV32IM base (arith/branch/load-store/
-# muldiv) PLUS the real in-pipeline custom-0 (0x0B) DSP ISA:
+# Exercises the RV32IM base (arith/branch/load-store/muldiv) and the first
+# DSP instructions in custom-0 (0x0B):
 #
 #   QMAC   rd,rs1,rs2  .insn r 0x0B, 0x0, 0x0, rd, rs1, rs2  ; acc += rs1*rs2 (sat INT32), rd<-acc
 #   QRDACC rd          .insn r 0x0B, 0x1, 0x0, rd, x0, x0    ; rd <- acc

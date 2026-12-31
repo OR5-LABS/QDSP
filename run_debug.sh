@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run_debug.sh — build & run the QDSP RISC-V Debug-Module testbench under Verilator.
+# run_debug.sh — build & run the QDSP debug port testbench under Verilator.
 set -euo pipefail
 cd "$(dirname "$0")"
 source tests/sim_check.sh
