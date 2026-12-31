@@ -14,7 +14,7 @@ BOTH(void, matmul, (const q15 *restrict a, const q15 *restrict bt, q15 *restrict
 BOTH(void, corr, (const c15 *restrict x, const c15 *restrict ref, int len, c15 *restrict y, int lags))
 BOTH(void, limiter, (const q15 *restrict x, q15 gain, q15 limit, q15 *restrict y, int n, q15 *peak))
 void vit_c(const uint8_t *restrict soft, uint32_t *restrict dec, int steps);       /* path metrics and decisions */
-void vit_a(const uint8_t *restrict soft, uint32_t *restrict dec, int steps);       /* with ACS, the instruction of the first QDSP */
+void vit_a(const uint8_t *restrict soft, uint32_t *restrict dec, int steps);       /* with ACS */
 void vit_q(const uint8_t *restrict soft, uint32_t *restrict dec, int steps);       /* with ACS2 */
 void vit_trace(const uint32_t *restrict dec, int steps, uint8_t *restrict bits);
 #endif

@@ -7,7 +7,7 @@
 #include <stdint.h>
 #define QD_R(name, op, f3, f7) \
   static inline int32_t name(int32_t a, int32_t b) { int32_t r; __asm__ volatile(".insn r " #op ", " #f3 ", " #f7 ", %0, %1, %2" : "=r"(r) : "r"(a), "r"(b)); return r; }
-/* 32-bit accumulator with saturation (the first QDSP had these) */
+/* 32-bit accumulator with saturation */
 QD_R(q_mac, 0x0b, 0, 0)      QD_R(q_padd16, 0x0b, 3, 0)  QD_R(q_cmulr, 0x0b, 6, 0)   QD_R(q_cmuli, 0x0b, 7, 0)
 QD_R(q_acs, 0x2b, 0, 0)
 static inline int32_t q_rdacc(void) { int32_t r; __asm__ volatile(".insn r 0x0b, 1, 0, %0, x0, x0" : "=r"(r)); return r; }

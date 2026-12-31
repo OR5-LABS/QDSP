@@ -32,7 +32,7 @@
 //     4      1  CMULQ15   complex product rs1*rs2, each part rounded and saturated like PMULQ15
 //     4      2  CMULCQ15  the same with conj(rs2)
 //     4      3  MULQ31    rd = sat32((rs1*rs2 + 2^30) >> 31)
-//   funct7 = 0 ignores register fields that it does not use, as the first QDSP did.
+//   funct7 = 0 ignores register fields that it does not use.
 //
 // custom-1 (0x2B)
 //   funct3 0, funct7 0  ACS    c0 = satu16(rs1.l + rs2.l), c1 = satu16(rs1.h + rs2.h)

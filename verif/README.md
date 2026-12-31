@@ -52,12 +52,3 @@ Needed: Spike `7d673bd` built from source (`$S` source, `$B` build directory).
 verif/spike/run.sh   $S $B $W/spike <first seed> <seeds> <instructions per seed>
 verif/spike/plant.sh $S $B $W/plant <parallel jobs>
 ```
-
-## Comparison with the first QDSP
-
-`oldcore/` runs the nine DSP instructions of the first version on its RTL (commit `1b519b0` of this repository)
-and on this RTL, and compares every register write and store.
-
-```bash
-verif/oldcore/run.sh $W/old <first seed> <programs>
-```

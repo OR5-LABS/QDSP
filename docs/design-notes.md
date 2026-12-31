@@ -36,7 +36,7 @@ multiply-accumulate loses no cycle. Operands in X wait one cycle after a load, l
 - `RDACC` shifts in W and rounds and saturates in B. It adds half of the last place (2^(n-1)) before the
   shift, so ties go up. `MULQ31` uses the same rounding and saturation.
 - For products in Q15 half of the last place is added inside the DSP blocks.
-- `QMAC` keeps the first QDSP's accumulator of 32 bits with saturation after every step. It is
+- `QMAC` uses an accumulator of 32 bits with saturation after every step. It is
   separate from `A0` and `A1`.
 - The flag is set by every instruction that saturates a result of arithmetic. `ACS`, `ACS2`, `CLIP` and `CLIPU` leave it alone.
 
@@ -91,23 +91,7 @@ The kernels in `fpga/arty_bench/sw/dsp` use the accumulating forms `MACD`, `CMAC
 Q15 and Q31 products, the halving butterflies, `PACKLL`, `PACKLH`, `PACKHH`, `PMIN16`, `PMAX16`, `MAX`, `ACS`,
 `ACS2`, the pointers and the loop. The others share the hardware of these and are for further
 fixed-point code: `CMULCQ15` (inverse transforms), `MSUD`, `MACDS`, `MACX`, `MACXS`, `PSUB16`, `PACKHL`,
-`QADD`, `QSUB`, `MIN`, `CLIP`, `CLIPU`. The nine instructions of the first QDSP are kept.
-
-## Differences from the first QDSP
-
-The first version (two phases, 50 MHz, no CSRs) is in the history of this repository, commit `1b519b0`.
-
-| | First QDSP | Now |
-|---|---|---|
-| Nine DSP instructions (`QMAC` ... `CMULI`, `ACS`) | | same encodings, same results |
-| `funct7` of these instructions | ignored | must be 0; other values are new instructions or trap |
-| Unknown instructions | ignored | illegal-instruction trap |
-| CSRs, traps, interrupts, `FENCE.I` | none | machine mode, three interrupts |
-| `ECALL`, `EBREAK` | ignored | trap; with `RISCV_DEBUG`, `EBREAK` halts as before |
-| Misaligned atomics | done at the aligned address | trap |
-| Memories | answer in the same cycle | answer one cycle after the address |
-| Debug port | | same signals and use; memory traffic of instructions before the halt is finished first |
-| `rvfi_trap`, `rvfi_intr` | always 0 | used |
+`QADD`, `QSUB`, `MIN`, `CLIP`, `CLIPU`.
 
 ## Parameters
 

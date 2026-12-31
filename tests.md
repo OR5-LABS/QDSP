@@ -10,7 +10,6 @@ RTL under test: commit `a1d6732`; later commits change comments only. Simulator:
 | Directed tests | One subject per program | 21 programs | 21 / 21 | [3](#3-directed-tests) |
 | RISC-V architecture tests | Base instructions, CSRs, traps, interrupts | 145 programs, 2 configurations | 145 / 145 each | [4](#4-risc-v-architecture-tests) |
 | Random programs against Spike and a DSP model | Every retired instruction and all DSP state | 25,500,000 instructions | 0 differences | [5](#5-random-programs) |
-| First QDSP against this core | The nine DSP instructions of both | 3,823,081 instructions | 0 differences | [5](#5-random-programs) |
 | Upstream `riscv-tests` | Basic function of every instruction | 78 programs, 2 configurations | 76 / 78 each | [6](#6-upstream-riscv-tests) |
 | Debug halts | No instruction lost or repeated | 964,934 halts | 0 failures | [7](#7-debug-halts) |
 | DSP kernels | Results and cycles | 12 results | 12 correct | [8](#8-dsp-kernels) |
@@ -24,8 +23,8 @@ RTL under test: commit `a1d6732`; later commits change comments only. Simulator:
 
 | Script | What it checks | PASS lines | Expected FAIL lines |
 | :--- | :--- | :---: | :---: |
-| `build.sh` | Smoke program of the first QDSP, unchanged: base instructions and the accumulator, packed and complex instructions | 1 | 0 |
-| `run_acs.sh` | `ACS` test of the first QDSP, unchanged | 1 | 0 |
+| `build.sh` | Smoke program: base instructions and the accumulator, packed and complex instructions | 1 | 0 |
+| `run_acs.sh` | Test of the `ACS` instruction | 1 | 0 |
 | `run_dsp.sh` | All DSP kernels in plain C and with DSP instructions against the reference; speed of the hardware loop | 2 | 0 |
 | `run_debug.sh` | Halt, register read and write, resume, no memory traffic while halted, and a negative control that must fail | 2 | 2 |
 | `run_rvfi.sh` | Consistency of the retirement trace | 1 | 0 |
@@ -104,15 +103,6 @@ arrived while a hardware loop was active; 1,214,015 came directly after the CSR 
 Differences that the specification allows, each counted by the bench: `SC.W` fails after another store of the same hart; misaligned atomics raise the misaligned exception; `mtvec` has
 direct mode; `marchid`, `mcycle`, `mip`, `misa.X` and the event counters have their own values.
 
-### Against the first QDSP
-
-The nine DSP instructions of the first version, mixed with loads, stores, multiplies and additions, run on its RTL (commit `1b519b0`) and on this one:
-800 programs, 6,572,699 register writes and stores compared, 0 differences.
-
-| `QMAC` | `QRDACC` | `QCLR` | `PADD16` | `QRDSAT` | `QSETACC` | `CMULR` | `CMULI` | `ACS` |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 743,473 | 425,043 | 106,384 | 423,456 | 425,250 | 425,880 | 424,203 | 424,891 | 424,501 |
-
 ## 6. Upstream riscv-tests
 
 `riscv-tests` at `d11abcf`, with `IRQ_EN = 1` and `IRQ_EN = 0`, same result.
@@ -158,7 +148,7 @@ runs three times and the last run counts.
 | Matrix product, 16 × 16, Q15 | 22,749 | 5,782 | **3.93×** |
 | Correlation, 64 complex samples, 32 lags | 27,070 | 4,628 | **5.85×** |
 | Gain, limiter, peak, 256 samples, Q15 | 3,253 | 806 | **4.04×** |
-| Viterbi, K = 7, 262 steps, only `ACS` of the first QDSP | 199,959 | 114,305 | **1.75×** |
+| Viterbi, K = 7, 262 steps, with `ACS` only | 199,959 | 114,305 | **1.75×** |
 | Viterbi, K = 7, 262 steps, with `ACS2` | 199,959 | 41,463 | **4.82×** |
 
 The expected results come from [gen.py](fpga/arty_bench/sw/dsp/gen.py), which computes them from the definitions. The FFT is also compared with a
@@ -212,8 +202,6 @@ The scores are computed from the cycle counts and rounded.
 CoreMark: `-O3 -funroll-all-loops -finline-limit=10000 --param max-inline-insns-auto=200 -mbranch-cost=1 -fno-code-hoisting -fno-if-conversion2`.
 Dhrystone: `-O3 -fno-inline -mbranch-cost=1 -fno-code-hoisting -fno-if-conversion2`.
 
-The first QDSP (commit `1b519b0`) reached 2.45 CoreMark/MHz with 10 iterations and 0.977 DMIPS/MHz with 1,000 runs at 50 MHz.
-
 ## 12. FPGA implementation
 
 AMD Vivado 2023.2, `xc7a100tcsg324-1`, 105 MHz, after place and route: setup slack +0.353 ns, hold slack +0.089 ns.
@@ -227,7 +215,7 @@ AMD Vivado 2023.2, `xc7a100tcsg324-1`, 105 MHz, after place and route: setup sla
 | CSRs | 209 | 571 | 0 |
 | Decode, execute, multiplier | 758 | 649 | 4 |
 
-The core uses no block RAM. The first QDSP needed 2,785 LUTs and 19 DSP blocks (synthesis of the core alone).
+The core uses no block RAM.
 
 ## 13. Tool versions
 
@@ -237,16 +225,7 @@ The core uses no block RAM. The first QDSP needed 2,785 LUTs and 19 DSP blocks (
 | Regression with the versions of the GitHub workflow, commit `0ed1176` | 5.020 | 13.2 | 6 / 6 scripts |
 | GitHub Actions, commit `0ed1176` | 5.020 | 13.2 | pass |
 
-## 14. Errors found and fixed
-
-Found by the random comparison during development, before `a1d6732`:
-
-| Error | Now |
-| :--- | :--- |
-| A CSR instruction with `funct3` = 4 wrote the CSR | illegal instruction |
-| 16-bit codes of Zcb executed | illegal instruction |
-
-## 15. Reproducing the results
+## 14. Reproducing the results
 
 ```bash
 ./run_tests.sh                                    # sections 2 and 3
@@ -256,7 +235,6 @@ fpga/arty_bench/bench.sh -f 105                   # CoreMark on the board
 fpga/arty_bench/bench.sh -b dhrystone -f 105      # Dhrystone on the board
 verif/spike/run.sh   <spike source> <spike build> build/spike 100000 550 10000   # section 5
 verif/spike/plant.sh <spike source> <spike build> build/plant 4                  # section 10
-verif/oldcore/run.sh build/old 101000 200         # first QDSP against this core
 ```
 
 Architecture tests: [verif/README.md](verif/README.md).
